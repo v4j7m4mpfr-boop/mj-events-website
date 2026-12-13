@@ -929,3 +929,115 @@
 .event-page .event-next .social-icon:hover svg {
   transform: scale(1.08);
 }
+
+/* DYNAMIC UPCOMING EVENTS — separate from the selected-work archive */
+[hidden] { display: none !important; }
+.upcoming-section {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 18%, rgba(229,9,20,.13), transparent 30%),
+    linear-gradient(135deg, #111 0%, #090909 72%);
+  border-top: 1px solid rgba(255,255,255,.1);
+  border-bottom: 1px solid rgba(255,255,255,.1);
+}
+.upcoming-inner { position: relative; z-index: 1; padding-top: 112px; padding-bottom: 120px; }
+.upcoming-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 40px;
+  margin-bottom: 46px;
+}
+.upcoming-overline {
+  margin: 40px 0 14px;
+  color: var(--red);
+  font: 600 9px var(--font);
+  letter-spacing: .2em;
+}
+.upcoming-heading h2 {
+  margin: 0;
+  font: 600 clamp(48px, 7vw, 88px)/.88 var(--font);
+  letter-spacing: -.08em;
+}
+.upcoming-heading h2 em { color: var(--red); font-style: normal; }
+.upcoming-intro {
+  max-width: 310px;
+  margin: 0 0 7px;
+  color: #aaa;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.upcoming-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 18px;
+}
+.upcoming-card {
+  min-width: 0;
+  overflow: hidden;
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.11);
+  transition: transform .35s ease, border-color .35s ease, background .35s ease;
+}
+.upcoming-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(229,9,20,.5);
+  background: rgba(255,255,255,.055);
+}
+.upcoming-card-link { display: block; height: 100%; }
+.upcoming-visual {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: #181818;
+}
+.upcoming-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(0,0,0,.58), transparent 55%);
+  pointer-events: none;
+}
+.upcoming-visual > img { width: 100%; height: 100%; object-fit: cover; transition: transform .7s ease; }
+.upcoming-card:hover .upcoming-visual > img { transform: scale(1.04); }
+.upcoming-poster-placeholder {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  gap: 12px; padding: 34px;
+  background:
+    radial-gradient(circle at 80% 18%, rgba(229,9,20,.33), transparent 35%),
+    linear-gradient(135deg, #242424, #0b0b0b 70%);
+}
+.upcoming-poster-placeholder span { color: rgba(255,255,255,.62); font: 600 10px var(--font); letter-spacing: .28em; }
+.upcoming-poster-placeholder strong { max-width: 85%; color: #fff; font: 600 clamp(22px,3vw,40px)/1 var(--font); letter-spacing: -.055em; }
+.upcoming-poster-placeholder small { color: var(--red); font: 600 8px var(--font); letter-spacing: .2em; }
+.upcoming-number, .upcoming-badge {
+  position: absolute; z-index: 2; top: 18px;
+  font: 600 9px var(--font); letter-spacing: .16em;
+}
+.upcoming-number { left: 18px; color: rgba(255,255,255,.8); }
+.upcoming-badge { right: 18px; padding: 8px 11px; background: rgba(229,9,20,.92); color: #fff; }
+.upcoming-card-content { padding: 25px 26px 28px; }
+.upcoming-date { margin: 0 0 16px; color: #e3a0a3; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+.upcoming-card-content h3 { margin: 0; font: 600 clamp(25px,3vw,36px)/1.05 var(--font); letter-spacing: -.055em; }
+.upcoming-artist { margin: 10px 0 0; color: #c5c1bd; font-size: 13px; }
+.upcoming-location { margin: 16px 0 0; color: #888; font-size: 11px; }
+.upcoming-cta {
+  display: inline-flex; align-items: center; gap: 30px;
+  margin-top: 25px; padding-bottom: 9px;
+  border-bottom: 1px solid rgba(255,255,255,.32);
+  color: #fff; font: 600 9px var(--font); letter-spacing: .16em;
+}
+.upcoming-cta b { color: var(--red); font-size: 15px; transition: transform .25s ease; }
+.upcoming-card:hover .upcoming-cta b { transform: translate(3px,-3px); }
+@media (max-width: 760px) {
+  .upcoming-inner { padding: 86px 6vw; }
+  .upcoming-heading { display: block; margin-bottom: 32px; }
+  .upcoming-intro { max-width: 430px; margin-top: 24px; }
+  .upcoming-overline { margin-top: 30px; }
+  .upcoming-card-content { padding: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .upcoming-card, .upcoming-visual > img, .upcoming-cta b { transition: none; }
+}
