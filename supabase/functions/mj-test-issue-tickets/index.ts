@@ -97,7 +97,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   try {
     const authorization = request.headers.get("authorization") ?? "";
-    const match = authorization.match(/^Bearer\\s+(.+)$/i);
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
     if (!match) {
       return jsonResponse({ error: "Admin access with verified MFA is required", code: "ADMIN_MFA_REQUIRED" }, 403, origin);
     }
