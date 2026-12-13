@@ -547,7 +547,7 @@ if (unverifiedTotp) {
     $('#page-content').innerHTML = '<div class="loading-panel"><span class="spinner"></span>Loading bookings…</div>';
     const [{ data: bookings, error }, { data: events, error: eventsError }] = await Promise.all([
       state.sb.from('mj_bookings').select('*').order('created_at', { ascending: false }).limit(500),
-      state.sb.from('mj_events').select('id,title')
+      state.sb.from('mj_events').select('id,title,slug')
     ]);
     if (error) return showPageError(error, 'Could not load bookings.');
     if (eventsError) return showPageError(eventsError, 'Could not load event names.');
