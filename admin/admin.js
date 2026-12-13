@@ -561,13 +561,15 @@ if (unverifiedTotp) {
   async function showBookingDetail(id) {
     const booking = (state.cache.bookings || []).find(b => b.id === id);
     if (!booking) return;
-    const [{ data: items, error: itemError }, { data: payments, error: paymentError }] = await Promise.all([
+    const [{ data: items, error: itemError }, { data: payments, error: paymentError }, { data: categories, error: categoryError }] = await Promise.all([
       state.sb.from('mj_booking_items').select('*').eq('booking_id', id),
-      state.sb.from('mj_payments').select('*').eq('booking_id', id).order('created_at', { ascending: false })
+      state.sb.from('mj_payments').select('*').eq('booking_id', id).order('created_at', { ascending: false }),
+      state.sb.from('mj_ticket_categories').select('id,name').eq('event_id', booking.event_id)
     ]);
-    if (itemError || paymentError) return toast(itemError?.message || paymentError?.message || 'Could not load booking details.', 'error');
+    if (itemError || paymentError || categoryError) return toast(itemError?.message || paymentError?.message || categoryError?.message || 'Could not load booking details.', 'error');
     const event = (state.cache.events || []).find(e => e.id === booking.event_id);
-    const html = `<div class="quick-list"><div class="quick-row"><span>Booking code</span><strong>${escapeHtml(booking.booking_code)}</strong></div><div class="quick-row"><span>Customer</span><strong>${escapeHtml(booking.customer_name)} · ${escapeHtml(booking.customer_phone)}</strong></div><div class="quick-row"><span>Event</span><strong>${escapeHtml(event?.title || '—')}</strong></div><div class="quick-row"><span>Status</span>${statusPill(booking.status)}</div><div class="quick-row"><span>Total</span><strong>${money(booking.total_amount)}</strong></div></div><h3 style="margin:20px 0 8px">Items</h3>${(items || []).map(i => `<div class="quick-row"><span>Category #${i.ticket_category_id} × ${i.quantity}</span><strong>${money(i.line_total ?? Number(i.unit_price)*Number(i.quantity))}</strong></div>`).join('') || '<p class="small muted">No line items.</p>'}<h3 style="margin:20px 0 8px">Payments</h3>${(payments || []).map(p => `<div class="quick-row"><span>${escapeHtml(p.payment_method_code)} · ${statusPill(p.status)}</span><strong>${money(p.amount)}</strong></div>`).join('') || '<p class="small muted">No payment submissions.</p>'}`;
+    const categoryMap = Object.fromEntries((categories || []).map(category => [category.id, category.name]));
+    const html = `<div class="quick-list"><div class="quick-row"><span>Booking code</span><strong>${escapeHtml(booking.booking_code)}</strong></div><div class="quick-row"><span>Customer</span><strong>${escapeHtml(booking.customer_name)} · ${escapeHtml(booking.customer_phone)}</strong></div><div class="quick-row"><span>Event</span><strong>${escapeHtml(event?.title || '—')}</strong></div><div class="quick-row"><span>Status</span>${statusPill(booking.status)}</div><div class="quick-row"><span>Total</span><strong>${money(booking.total_amount)}</strong></div></div><h3 style="margin:20px 0 8px">Items</h3>${(items || []).map(i => `<div class="quick-row"><span>${escapeHtml(categoryMap[i.ticket_category_id] || `Category #${i.ticket_category_id}`)} × ${i.quantity}</span><strong>${money(i.line_total ?? Number(i.unit_price)*Number(i.quantity))}</strong></div>`).join('') || '<p class="small muted">No line items.</p>'}<h3 style="margin:20px 0 8px">Payments</h3>${(payments || []).map(p => `<div class="quick-row"><span>${escapeHtml(p.payment_method_code)} · ${statusPill(p.status)}</span><strong>${money(p.amount)}</strong></div>`).join('') || '<p class="small muted">No payment submissions.</p>'}`;
     openDialog('Booking details', booking.booking_code, html, null);
     $('#editor-form button[type="submit"]').classList.add('hidden');
   }
