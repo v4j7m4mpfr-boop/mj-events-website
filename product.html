@@ -23,6 +23,9 @@
 
   <link rel="stylesheet" href="product.css">
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="admin/config.js"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script src="product.js" defer></script>
 </head>
 
@@ -103,42 +106,14 @@
           THE FIRST DROP · 001
         </span>
 
-        <h1>
-          Classic<br>
-          <em>Senior Tee.</em>
-        </h1>
+        <h1 id="product-name">Senioro</h1>
 
-        <p class="product-description">
-          One last chapter. Countless memories.
-          Made for the year you'll never forget.
-        </p>
+        <p class="product-description" id="product-description">Loading product details…</p>
 
 
-        <!-- PRICE -->
-        <div class="product-price">
-
-          <span>650 EGP</span>
-
-          <span class="price-note">
-            FIRST DROP
-          </span>
-
-        </div>
-
-
-        <!-- COLOR -->
         <div class="product-color">
-
-          <span class="option-label">
-            COLOR — BURGUNDY
-          </span>
-
-          <span
-            class="color-swatch"
-            role="img"
-            aria-label="Burgundy color"
-          ></span>
-
+          <span class="option-label" id="product-color-label">COLOR</span>
+          <div class="size-options" id="color-options" aria-label="Choose color"></div>
         </div>
 
 
@@ -153,7 +128,7 @@
 
           </div>
 
-          <div class="size-options">
+          <div class="size-options" id="size-options">
 
             <button
               type="button"
@@ -202,9 +177,8 @@
           <span aria-hidden="true">↗</span>
         </button>
 
-        <p class="product-note">
-          MADE FOR YOUR FINAL YEAR.
-        </p>
+        <p class="product-note">MADE FOR YOUR FINAL YEAR.</p>
+        <p class="product-note" id="product-status" role="status">Loading availability…</p>
 
       </div>
       <!-- END PRODUCT DETAILS -->
@@ -285,16 +259,6 @@
     <!-- CART FOOTER -->
     <div class="cart-drawer-footer" id="cart-footer">
 
-      <div class="cart-subtotal">
-
-        <span>SUBTOTAL</span>
-
-        <strong id="cart-subtotal">
-          0 EGP
-        </strong>
-
-      </div>
-
       <button
         type="button"
         class="checkout-btn"
@@ -305,12 +269,33 @@
       </button>
 
       <p>
-        Shipping calculated at checkout.
+        Delivery and order details are confirmed at checkout.
       </p>
 
     </div>
 
   </aside>
 
+  <dialog class="checkout-dialog" id="checkout-dialog" aria-labelledby="checkout-title">
+    <div class="checkout-dialog-head">
+      <div>
+        <span class="cart-eyebrow">SENIORO / ORDER DETAILS</span>
+        <h2 id="checkout-title">Complete your order</h2>
+      </div>
+      <button type="button" class="cart-close" id="checkout-close" aria-label="Close checkout">×</button>
+    </div>
+    <form id="checkout-form" class="checkout-form">
+      <label>Full name<input name="name" type="text" maxlength="100" autocomplete="name" required></label>
+      <label>Mobile number<input name="phone" type="tel" maxlength="40" autocomplete="tel" required></label>
+      <label>Governorate<select id="checkout-governorate" name="governorate_id" required><option value="">Loading…</option></select></label>
+      <label>Area / district<input name="area_text" type="text" maxlength="100" autocomplete="address-level3" required></label>
+      <label>Full address<textarea name="address" maxlength="400" autocomplete="street-address" required></textarea></label>
+      <label>Payment method<select id="checkout-payment" name="payment_method" required><option value="">Loading…</option></select></label>
+      <label class="checkout-honeypot" aria-hidden="true">Leave this field empty<input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+      <div id="turnstile-widget"></div>
+      <p class="checkout-message" id="checkout-message" role="status" aria-live="polite"></p>
+      <button type="submit" class="checkout-btn" id="checkout-submit">PLACE ORDER</button>
+    </form>
+  </dialog>
 </body>
 </html>
