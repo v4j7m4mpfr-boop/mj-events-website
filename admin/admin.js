@@ -794,30 +794,71 @@ if (unverifiedTotp) {
   async function renderInventory() {
     const [{ data: variants, error }, { data: products, error: productError }, { data: low, error: lowError }] = await Promise.all([
       state.sb.from('product_variants').select('*').order('product_id').order('color').order('size').limit(1000),
-      state.sb.from('products').select('id,name'),
+      state.sb.from('products').select('id,name').order('sort_order'),
       state.sb.from('low_stock_variants').select('variant_id,stock_quantity,stock_status')
     ]);
     if (error || productError || lowError) return showPageError(error || productError || lowError, 'Could not load inventory.');
     state.cache.variants = variants || [];
+    state.cache.inventoryProducts = products || [];
     const pmap = Object.fromEntries((products || []).map(p => [p.id, p.name]));
     const lowIds = new Set((low || []).map(x => x.variant_id));
     const rows = state.cache.variants.map(v => `<tr><td><strong>${escapeHtml(pmap[v.product_id] || `Product #${v.product_id}`)}</strong><div class="muted small">Variant #${v.id}</div></td><td>${escapeHtml(v.color || '—')}</td><td>${escapeHtml(v.size || '—')}</td><td><strong>${v.stock_quantity}</strong>${lowIds.has(v.id) ? ' &nbsp; <span class="pill amber">Low stock</span>' : ''}</td><td>${statusPill(v.is_active ? 'active' : 'inactive')}</td><td><button class="btn btn-ghost btn-small" data-edit-variant="${v.id}">Adjust</button></td></tr>`).join('');
-    $('#page-content').innerHTML = `${pageIntro('Inventory', 'Adjust Senioro variant stock. The low-stock warning uses the existing low_stock_variants view.', '<span class="pill amber">${lowIds.size} low-stock variants</span>')}${tablePanel(searchToolbar('Search product, color or size…'), ['Product','Color','Size','Stock','Status','Action'], rows, 'No product variants found.')}`;
+    const addAction = products?.length ? '<button class="btn btn-primary" data-new-variant>+ Add size / variant</button>' : '';
+    const note = products?.length ? 'Add size and color variants, set stock, or adjust existing inventory.' : 'Create a product first. Then you can add its sizes and stock here.';
+    $('#page-content').innerHTML = `${pageIntro('Inventory', note, addAction)}${tablePanel(searchToolbar('Search product, color or size…'), ['Product','Color','Size','Stock','Status','Action'], rows, 'No product variants found. Add a variant to start tracking stock.')}`;
   }
 
-  function variantForm(variant) {
-    return `<input type="hidden" name="id" value="${variant.id}"><div class="form-grid">
-      <div class="field full"><strong>${escapeHtml(variant.color || 'No color')} · ${escapeHtml(variant.size || 'No size')}</strong><small>Variant ID #${variant.id} · Product ID #${variant.product_id}</small></div>
-      <label class="field">Stock quantity<input name="stock_quantity" type="number" min="0" max="1000000" step="1" required value="${variant.stock_quantity}"></label>
-      <label class="check-field"><input name="is_active" type="checkbox" ${variant.is_active ? 'checked' : ''}> Variant is active</label>
+  function variantForm(variant = {}) {
+    const products = state.cache.inventoryProducts || [];
+    const selectedProduct = variant.product_id ?? products[0]?.id ?? '';
+    const productOptions = products.map(p => `<option value="${p.id}" ${String(selectedProduct) === String(p.id) ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('');
+    const sizes = ['M', 'L', 'XL', 'XXL'];
+    if (variant.size && !sizes.includes(variant.size)) sizes.push(variant.size);
+    const sizeOptions = sizes.map(size => `<option value="${escapeHtml(size)}" ${variant.size === size ? 'selected' : ''}>${escapeHtml(size)}</option>`).join('');
+    return `<input type="hidden" name="id" value="${escapeHtml(variant.id || '')}"><div class="form-grid">
+      <label class="field full">Product<select name="product_id" required>${productOptions}</select></label>
+      <label class="field">Color<input name="color" required maxlength="60" value="${escapeHtml(variant.color || '')}" placeholder="Burgundy"></label>
+      <label class="field">Size<select name="size" required>${sizeOptions}</select></label>
+      <label class="field">Stock quantity<input name="stock_quantity" type="number" min="0" max="1000000" step="1" required value="${escapeHtml(variant.stock_quantity ?? 0)}"></label>
+      <label class="check-field"><input name="is_active" type="checkbox" ${variant.is_active !== false ? 'checked' : ''}> Variant is active and available for ordering</label>
     </div>`;
   }
 
+  async function openVariantEditor(id = '') {
+    if (!state.cache.inventoryProducts) {
+      const { data, error } = await state.sb.from('products').select('id,name').order('sort_order');
+      if (error) throw error;
+      state.cache.inventoryProducts = data || [];
+    }
+    if (!state.cache.inventoryProducts.length) throw new Error('Create a Senioro product first, then add its sizes here.');
+    const variant = (state.cache.variants || []).find(v => String(v.id) === String(id)) || {};
+    openDialog(id ? 'Edit product variant' : 'Add product variant', 'SENIORO / INVENTORY', variantForm(variant), saveVariant);
+  }
+
   async function saveVariant(form) {
-    const fd = new FormData(form); const id = Number(fd.get('id')); const quantity = Number(fd.get('stock_quantity'));
+    const fd = new FormData(form);
+    const id = String(fd.get('id') || '');
+    const productId = Number(fd.get('product_id'));
+    const quantity = Number(fd.get('stock_quantity'));
+    const color = String(fd.get('color') || '').trim();
+    const size = String(fd.get('size') || '').trim();
+    if (!Number.isSafeInteger(productId) || !state.cache.inventoryProducts?.some(p => Number(p.id) === productId)) throw new Error('Choose a valid product.');
+    if (!color || !['M','L','XL','XXL'].includes(size)) throw new Error('Enter a color and choose M, L, XL or XXL.');
     if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 1000000) throw new Error('Stock quantity must be a whole number between 0 and 1,000,000.');
-    const { error } = await state.sb.from('product_variants').update({ stock_quantity: quantity, is_active: fd.get('is_active') === 'on' }).eq('id', id);
-    if (error) throw error; closeDialog(); toast('Inventory updated.'); await renderInventory();
+    const payload = {
+      product_id: productId,
+      color,
+      size,
+      stock_quantity: quantity,
+      is_active: fd.get('is_active') === 'on'
+    };
+    const result = id
+      ? await state.sb.from('product_variants').update(payload).eq('id', Number(id))
+      : await state.sb.from('product_variants').insert(payload);
+    if (result.error) throw result.error;
+    closeDialog();
+    toast(id ? 'Inventory variant updated.' : 'Inventory variant created.');
+    await renderInventory();
   }
 
   async function renderReviews() {
@@ -949,7 +990,8 @@ if (unverifiedTotp) {
       if (target.dataset.editProduct) return openProductEditor(target.dataset.editProduct);
       if (target.hasAttribute('data-new-sr-category')) return openSrCategoryEditor();
       if (target.dataset.editSrCategory) return openSrCategoryEditor(target.dataset.editSrCategory);
-      if (target.dataset.editVariant) { const variant = (state.cache.variants || []).find(v => String(v.id) === String(target.dataset.editVariant)); if (variant) return openDialog('Adjust inventory', 'SENIORO / STOCK', variantForm(variant), saveVariant); }
+      if (target.hasAttribute('data-new-variant')) return openVariantEditor();
+      if (target.dataset.editVariant) return openVariantEditor(target.dataset.editVariant);
       if (target.dataset.orderStatus) return changeOrderStatus(target.dataset.orderStatus, target.dataset.nextStatus);
       if (target.dataset.reviewStatus) return changeReviewStatus(target.dataset.reviewStatus, target.dataset.nextReview);
     } catch (error) {
