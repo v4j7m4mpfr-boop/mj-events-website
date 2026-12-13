@@ -882,12 +882,123 @@ if (unverifiedTotp) {
       state.sb.from('areas').select('*').order('governorate_id').order('name_en')
     ]);
     if (govError || areaError) return showPageError(govError || areaError, 'Could not load shipping locations.');
-    const gRows = (gov || []).map(g => `<tr><td><strong>${escapeHtml(g.name_en)}</strong><div class="muted small">${escapeHtml(g.name_ar)}</div></td><td>${g.shipping_fee == null ? '—' : money(g.shipping_fee)}</td><td>${escapeHtml(g.delivery_estimate || '—')}</td><td>${statusPill(g.is_active ? 'active' : 'inactive')}</td></tr>`).join('');
-    const govMap = Object.fromEntries((gov || []).map(g => [g.id, g.name_en]));
-    const aRows = (areas || []).map(a => `<tr><td><strong>${escapeHtml(a.name_en || a.name_ar)}</strong><div class="muted small">${escapeHtml(a.name_ar)}</div></td><td>${escapeHtml(govMap[a.governorate_id] || a.governorate_id)}</td><td>${a.shipping_fee == null ? '—' : money(a.shipping_fee)}</td><td>${escapeHtml(a.delivery_estimate || '—')}</td><td>${statusPill(a.is_active ? 'active' : 'inactive')}</td></tr>`).join('');
-    $('#page-content').innerHTML = `${pageIntro('Shipping', 'Review the existing Senioro governorates and areas. This first admin build is read-only for shipping tables.')}
-      <section class="panel" style="margin-bottom:15px"><div class="panel-head"><h3>Governorates</h3><span class="pill blue">${(gov || []).length} records</span></div><div class="table-wrap"><table><thead><tr><th>Governorate</th><th>Default fee</th><th>Estimate</th><th>Status</th></tr></thead><tbody>${gRows || '<tr><td colspan="4" class="table-empty">No governorates.</td></tr>'}</tbody></table></div></section>
-      <section class="panel"><div class="panel-head"><h3>Areas</h3><span class="pill blue">${(areas || []).length} records</span></div><div class="table-wrap"><table><thead><tr><th>Area</th><th>Governorate</th><th>Fee</th><th>Estimate</th><th>Status</th></tr></thead><tbody>${aRows || '<tr><td colspan="5" class="table-empty">No areas.</td></tr>'}</tbody></table></div></section>`;
+    state.cache.governorates = gov || [];
+    state.cache.shippingAreas = areas || [];
+    const gRows = state.cache.governorates.map(g => `<tr>
+      <td><strong>${escapeHtml(g.name_en)}</strong><div class="muted small">${escapeHtml(g.name_ar)}</div><div class="muted small">#${g.id}</div></td>
+      <td>${g.shipping_fee == null ? '—' : money(g.shipping_fee)}</td>
+      <td>${escapeHtml(g.delivery_estimate || '—')}</td>
+      <td>${statusPill(g.is_active ? 'active' : 'inactive')}</td>
+      <td><button class="btn btn-ghost btn-small" data-edit-governorate="${g.id}">Edit</button></td>
+    </tr>`).join('');
+    const govMap = Object.fromEntries(state.cache.governorates.map(g => [g.id, g.name_en]));
+    const aRows = state.cache.shippingAreas.map(a => `<tr>
+      <td><strong>${escapeHtml(a.name_en || a.name_ar)}</strong><div class="muted small">${escapeHtml(a.name_ar)}</div><div class="muted small">#${a.id}</div></td>
+      <td>${escapeHtml(govMap[a.governorate_id] || a.governorate_id)}</td>
+      <td>${a.shipping_fee == null ? '—' : money(a.shipping_fee)}</td>
+      <td>${escapeHtml(a.delivery_estimate || '—')}</td>
+      <td>${statusPill(a.is_active ? 'active' : 'inactive')}</td>
+      <td><button class="btn btn-ghost btn-small" data-edit-area="${a.id}">Edit</button></td>
+    </tr>`).join('');
+    $('#page-content').innerHTML = `
+      ${pageIntro('Shipping', 'Manage delivery coverage, fees and estimated delivery times. Leave fees blank until confirmed.', '<button class="btn btn-primary" data-new-governorate>+ Add governorate</button>')}
+      <section class="panel" style="margin-bottom:15px">
+        <div class="panel-head"><h3>Governorates</h3><span class="pill blue">${state.cache.governorates.length} records</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Governorate</th><th>Default fee</th><th>Estimate</th><th>Status</th><th>Actions</th></tr></thead><tbody>${gRows || '<tr><td colspan="5" class="table-empty">No governorates.</td></tr>'}</tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h3>Areas</h3><span class="pill blue">${state.cache.shippingAreas.length} records</span><button class="btn btn-primary btn-small" data-new-area ${state.cache.governorates.length ? '' : 'disabled'}>+ Add area</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Area</th><th>Governorate</th><th>Fee</th><th>Estimate</th><th>Status</th><th>Actions</th></tr></thead><tbody>${aRows || '<tr><td colspan="6" class="table-empty">No areas yet. Add the delivery areas confirmed by MJ.</td></tr>'}</tbody></table></div>
+      </section>
+      <div class="notice-inline" style="margin-top:15px">No delivery fees or areas have been assumed. Keep each location inactive until its coverage and charges are confirmed.</div>`;
+  }
+
+  function governorateForm(governorate = {}) {
+    return `<input type="hidden" name="id" value="${escapeHtml(governorate.id || '')}"><div class="form-grid">
+      <label class="field">Governorate name (English)<input name="name_en" required maxlength="120" value="${escapeHtml(governorate.name_en || '')}"></label>
+      <label class="field">Governorate name (Arabic)<input name="name_ar" required maxlength="120" value="${escapeHtml(governorate.name_ar || '')}" dir="rtl"></label>
+      <label class="field">Shipping fee (EGP)<input name="shipping_fee" type="number" min="0" step="0.01" value="${escapeHtml(governorate.shipping_fee ?? '')}" placeholder="Leave blank until confirmed"></label>
+      <label class="field">Delivery estimate<input name="delivery_estimate" maxlength="100" value="${escapeHtml(governorate.delivery_estimate || '')}" placeholder="e.g. 2–4 business days"></label>
+      <label class="check-field full"><input name="is_active" type="checkbox" ${governorate.is_active !== false ? 'checked' : ''}> Governorate is active for delivery</label>
+    </div>`;
+  }
+
+  function areaForm(area = {}) {
+    const options = (state.cache.governorates || []).map(g => `<option value="${g.id}" ${String(area.governorate_id) === String(g.id) ? 'selected' : ''}>${escapeHtml(g.name_en)} — ${escapeHtml(g.name_ar)}</option>`).join('');
+    return `<input type="hidden" name="id" value="${escapeHtml(area.id || '')}"><div class="form-grid">
+      <label class="field full">Governorate<select name="governorate_id" required><option value="">Choose governorate…</option>${options}</select></label>
+      <label class="field">Area name (English)<input name="name_en" maxlength="120" value="${escapeHtml(area.name_en || '')}" placeholder="Optional"></label>
+      <label class="field">Area name (Arabic)<input name="name_ar" required maxlength="120" value="${escapeHtml(area.name_ar || '')}" dir="rtl"></label>
+      <label class="field">Shipping fee (EGP)<input name="shipping_fee" type="number" min="0" step="0.01" value="${escapeHtml(area.shipping_fee ?? '')}" placeholder="Leave blank to use governorate fee"></label>
+      <label class="field">Delivery estimate<input name="delivery_estimate" maxlength="100" value="${escapeHtml(area.delivery_estimate || '')}" placeholder="Optional"></label>
+      <label class="check-field full"><input name="is_active" type="checkbox" ${area.is_active !== false ? 'checked' : ''}> Area is active for delivery</label>
+    </div>`;
+  }
+
+  function parseShippingFee(value, label) {
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+    const fee = Number(raw);
+    if (!Number.isFinite(fee) || fee < 0) throw new Error(label + ' must be a valid amount of zero or higher.');
+    return fee;
+  }
+
+  async function openGovernorateEditor(id = '') {
+    const item = (state.cache.governorates || []).find(g => String(g.id) === String(id)) || {};
+    openDialog(id ? 'Edit governorate' : 'Add governorate', 'SENIORO / SHIPPING', governorateForm(item), saveGovernorate);
+  }
+
+  async function saveGovernorate(form) {
+    const fd = new FormData(form);
+    const id = String(fd.get('id') || '');
+    const nameEn = String(fd.get('name_en') || '').trim();
+    const nameAr = String(fd.get('name_ar') || '').trim();
+    if (!nameEn || !nameAr) throw new Error('Enter both the English and Arabic governorate names.');
+    const payload = {
+      name_en: nameEn,
+      name_ar: nameAr,
+      shipping_fee: parseShippingFee(fd.get('shipping_fee'), 'Shipping fee'),
+      delivery_estimate: String(fd.get('delivery_estimate') || '').trim() || null,
+      is_active: fd.get('is_active') === 'on'
+    };
+    const result = id
+      ? await state.sb.from('governorates').update(payload).eq('id', Number(id))
+      : await state.sb.from('governorates').insert(payload);
+    if (result.error) throw result.error;
+    closeDialog();
+    toast(id ? 'Governorate updated.' : 'Governorate added.');
+    await renderShipping();
+  }
+
+  async function openAreaEditor(id = '') {
+    const item = (state.cache.shippingAreas || []).find(a => String(a.id) === String(id)) || {};
+    if (!(state.cache.governorates || []).length) throw new Error('Add or load a governorate first.');
+    openDialog(id ? 'Edit delivery area' : 'Add delivery area', 'SENIORO / SHIPPING', areaForm(item), saveArea);
+  }
+
+  async function saveArea(form) {
+    const fd = new FormData(form);
+    const id = String(fd.get('id') || '');
+    const governorateId = Number(fd.get('governorate_id'));
+    const nameAr = String(fd.get('name_ar') || '').trim();
+    const nameEn = String(fd.get('name_en') || '').trim();
+    if (!Number.isSafeInteger(governorateId) || !(state.cache.governorates || []).some(g => Number(g.id) === governorateId)) throw new Error('Choose a valid governorate.');
+    if (!nameAr) throw new Error('Enter the area name in Arabic.');
+    const payload = {
+      governorate_id: governorateId,
+      name_ar: nameAr,
+      name_en: nameEn || null,
+      shipping_fee: parseShippingFee(fd.get('shipping_fee'), 'Shipping fee'),
+      delivery_estimate: String(fd.get('delivery_estimate') || '').trim() || null,
+      is_active: fd.get('is_active') === 'on'
+    };
+    const result = id
+      ? await state.sb.from('areas').update(payload).eq('id', Number(id))
+      : await state.sb.from('areas').insert(payload);
+    if (result.error) throw result.error;
+    closeDialog();
+    toast(id ? 'Delivery area updated.' : 'Delivery area added.');
+    await renderShipping();
   }
 
   async function renderActivity() {
@@ -990,6 +1101,10 @@ if (unverifiedTotp) {
       if (target.dataset.editProduct) return openProductEditor(target.dataset.editProduct);
       if (target.hasAttribute('data-new-sr-category')) return openSrCategoryEditor();
       if (target.dataset.editSrCategory) return openSrCategoryEditor(target.dataset.editSrCategory);
+      if (target.hasAttribute('data-new-governorate')) return openGovernorateEditor();
+      if (target.dataset.editGovernorate) return openGovernorateEditor(target.dataset.editGovernorate);
+      if (target.hasAttribute('data-new-area')) return openAreaEditor();
+      if (target.dataset.editArea) return openAreaEditor(target.dataset.editArea);
       if (target.hasAttribute('data-new-variant')) return openVariantEditor();
       if (target.dataset.editVariant) return openVariantEditor(target.dataset.editVariant);
       if (target.dataset.orderStatus) return changeOrderStatus(target.dataset.orderStatus, target.dataset.nextStatus);
