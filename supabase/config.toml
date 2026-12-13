@@ -1,0 +1,25 @@
+
+project_id = "vohqmvmoeaotjtavgcje"
+
+[functions.create-order]
+verify_jwt = false
+
+[functions.submit-review]
+verify_jwt = false
+[functions.mj-create-booking]
+verify_jwt = false
+
+[functions.mj-create-payment-upload]
+verify_jwt = false
+
+[functions.mj-submit-payment]
+verify_jwt = false
+
+[functions.mj-review-payment]
+verify_jwt = false
+
+[functions.mj-checkin-ticket]
+verify_jwt = false
+
+[functions.mj-expire-bookings]
+verify_jwt = false

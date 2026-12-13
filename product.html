@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <meta name="theme-color" content="#f5f0e8">
+  <meta
+    name="description"
+    content="Discover the SENIORO Classic Senior Tee — part of the first drop by MJ Events."
+  >
+
+  <title>SENIORO — Classic Senior Tee</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=DM+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <link rel="stylesheet" href="product.css">
+
+  <script src="product.js" defer></script>
+</head>
+
+<body>
+
+  <!-- HEADER -->
+ <header class="product-header">
+
+  <a href="senioro.html" class="product-brand">
+    SENIORO
+    <small>BY MJ EVENTS</small>
+  </a>
+
+  <nav class="product-nav">
+    <a href="senioro.html#collection">COLLECTION</a>
+    <a href="senioro.html#about">OUR STORY</a>
+    <a href="https://www.instagram.com/mjevents/"
+       target="_blank"
+       rel="noopener noreferrer">
+      MJ EVENTS ↗
+    </a>
+  </nav>
+
+  <button
+    class="cart-trigger"
+    id="cart-trigger"
+    aria-label="Shopping cart"
+    aria-controls="cart-drawer"
+    aria-expanded="false"
+  >
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3 3H5L7.2 14.2C7.4 15.1 8.1 15.7 9 15.7H18C18.9 15.7 19.6 15.1 19.8 14.2L21 7H6"
+        stroke="currentColor"
+        stroke-width="1.3"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+      <circle cx="9.5" cy="19.5" r="1" fill="currentColor"/>
+      <circle cx="17.5" cy="19.5" r="1" fill="currentColor"/>
+    </svg>
+
+    <span id="cart-count">0</span>
+  </button>
+
+</header>
+
+  <!-- MAIN PRODUCT -->
+  <main class="product-page">
+
+    <section class="product-layout">
+
+      <!-- PRODUCT GALLERY -->
+      <div class="product-gallery">
+
+        <div
+          class="product-main-image"
+          role="img"
+          aria-label="Classic Senior Tee product preview"
+        >
+
+          <span class="image-label">
+            SENIORO — FIRST DROP
+          </span>
+
+          <span class="image-number">
+            01 / 01
+          </span>
+
+        </div>
+
+      </div>
+      <!-- END PRODUCT GALLERY -->
+
+
+      <!-- PRODUCT DETAILS -->
+      <div class="product-details">
+
+        <span class="product-eyebrow">
+          THE FIRST DROP · 001
+        </span>
+
+        <h1>
+          Classic<br>
+          <em>Senior Tee.</em>
+        </h1>
+
+        <p class="product-description">
+          One last chapter. Countless memories.
+          Made for the year you'll never forget.
+        </p>
+
+
+        <!-- PRICE -->
+        <div class="product-price">
+
+          <span>650 EGP</span>
+
+          <span class="price-note">
+            FIRST DROP
+          </span>
+
+        </div>
+
+
+        <!-- COLOR -->
+        <div class="product-color">
+
+          <span class="option-label">
+            COLOR — BURGUNDY
+          </span>
+
+          <span
+            class="color-swatch"
+            role="img"
+            aria-label="Burgundy color"
+          ></span>
+
+        </div>
+
+
+        <!-- SIZE SELECTION -->
+        <div class="product-sizes">
+
+          <div class="size-heading">
+
+            <span class="option-label">
+              SELECT SIZE
+            </span>
+
+          </div>
+
+          <div class="size-options">
+
+            <button
+              type="button"
+              class="size-btn"
+              aria-pressed="false"
+            >
+              M
+            </button>
+
+            <button
+              type="button"
+              class="size-btn"
+              aria-pressed="false"
+            >
+              L
+            </button>
+
+            <button
+              type="button"
+              class="size-btn"
+              aria-pressed="false"
+            >
+              XL
+            </button>
+
+            <button
+              type="button"
+              class="size-btn"
+              aria-pressed="false"
+            >
+              XXL
+            </button>
+
+          </div>
+
+        </div>
+
+
+        <!-- ADD TO CART -->
+        <button
+          type="button"
+          class="add-to-cart"
+          id="add-to-cart"
+        >
+          ADD TO CART
+          <span aria-hidden="true">↗</span>
+        </button>
+
+        <p class="product-note">
+          MADE FOR YOUR FINAL YEAR.
+        </p>
+
+      </div>
+      <!-- END PRODUCT DETAILS -->
+
+    </section>
+
+  </main>
+
+
+  <!-- CART OVERLAY -->
+  <div
+    class="cart-overlay"
+    id="cart-overlay"
+    aria-hidden="true"
+  ></div>
+
+
+  <!-- SHOPPING CART DRAWER -->
+  <aside
+    class="cart-drawer"
+    id="cart-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="cart-title"
+    aria-hidden="true"
+  >
+
+    <!-- CART HEADER -->
+    <div class="cart-drawer-header">
+
+      <div>
+
+        <span class="cart-eyebrow">
+          YOUR SELECTION
+        </span>
+
+        <h2 id="cart-title">
+          Your Cart
+          <span id="drawer-count" aria-live="polite">0</span>
+        </h2>
+
+      </div>
+
+      <button
+        type="button"
+        class="cart-close"
+        id="cart-close"
+        aria-label="Close shopping cart"
+      >
+        ×
+      </button>
+
+    </div>
+
+
+    <!-- CART ITEMS -->
+    <div
+      class="cart-items"
+      id="cart-items"
+      aria-live="polite"
+    ></div>
+
+
+    <!-- EMPTY CART -->
+    <div class="cart-empty" id="cart-empty">
+
+      <p>
+        Your bag is currently empty.
+      </p>
+
+      <a href="senioro.html#collection">
+        EXPLORE COLLECTION ↗
+      </a>
+
+    </div>
+
+
+    <!-- CART FOOTER -->
+    <div class="cart-drawer-footer" id="cart-footer">
+
+      <div class="cart-subtotal">
+
+        <span>SUBTOTAL</span>
+
+        <strong id="cart-subtotal">
+          0 EGP
+        </strong>
+
+      </div>
+
+      <button
+        type="button"
+        class="checkout-btn"
+        id="checkout-btn"
+      >
+        CONTINUE TO CHECKOUT
+        <span aria-hidden="true">↗</span>
+      </button>
+
+      <p>
+        Shipping calculated at checkout.
+      </p>
+
+    </div>
+
+  </aside>
+
+</body>
+</html>
