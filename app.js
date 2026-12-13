@@ -183,46 +183,46 @@
     const categoryCards = categories.length
       ? categories.map(category => {
           const availability = categoryAvailability(category);
-          return \`
-            <article class="mj-ticket-card\${availability.sellable ? "" : " is-unavailable"}">
-              <div><p class="mj-ticket-label">TICKET CATEGORY</p><h3>\${escapeHtml(category.name)}</h3>
-                \${category.description ? \`<p class="mj-ticket-description">\${escapeHtml(category.description)}</p>\` : ""}
+          return `
+            <article class="mj-ticket-card${availability.sellable ? "" : " is-unavailable"}">
+              <div><p class="mj-ticket-label">TICKET CATEGORY</p><h3>${escapeHtml(category.name)}</h3>
+                ${category.description ? `<p class="mj-ticket-description">${escapeHtml(category.description)}</p>` : ""}
               </div>
-              <div class="mj-ticket-meta"><strong>\${escapeHtml(formatPrice(category.price))}</strong><span>\${escapeHtml(availability.message)}</span></div>
-            </article>\`;
+              <div class="mj-ticket-meta"><strong>${escapeHtml(formatPrice(category.price))}</strong><span>${escapeHtml(availability.message)}</span></div>
+            </article>`;
         }).join("")
       : '<p class="mj-ticket-empty">Ticket categories will be announced soon.</p>';
 
     const categoryOptions = sellable.map(category => {
       const availability = categoryAvailability(category);
-      return \`<option value="\${Number(category.id)}" data-price="\${Number(category.price)}" data-max="\${Math.min(10, availability.available)}">\${escapeHtml(category.name)} — \${escapeHtml(formatPrice(category.price))}</option>\`;
+      return `<option value="${Number(category.id)}" data-price="${Number(category.price)}" data-max="${Math.min(10, availability.available)}">${escapeHtml(category.name)} — ${escapeHtml(formatPrice(category.price))}</option>`;
     }).join("");
 
-    return \`
+    return `
       <section class="ticket-booking" id="tickets">
         <div class="ticket-booking-heading">
           <div><p class="section-kicker">TICKETS / RESERVATIONS</p><h2>BE PART OF<br><em>THE MOMENT.</em></h2></div>
           <p class="ticket-booking-intro">Choose your ticket category and reserve your place. Each reservation is held for 20 minutes while payment is arranged with the MJ Events team.</p>
         </div>
-        <div class="mj-ticket-grid">\${categoryCards}</div>
-        \${sellable.length ? \`
+        <div class="mj-ticket-grid">${categoryCards}</div>
+        ${sellable.length ? `
           <form class="mj-booking-form" id="mj-booking-form">
             <div class="mj-booking-form-heading"><span>01 / YOUR DETAILS</span><span>02 / TICKET SELECTION</span></div>
             <div class="mj-booking-fields">
               <label>Full name<input name="customer_name" autocomplete="name" minlength="2" maxlength="160" required placeholder="Your full name"></label>
               <label>Mobile number<input name="customer_phone" type="tel" autocomplete="tel" minlength="7" maxlength="32" required placeholder="+20 1X XXXX XXXX"></label>
               <label class="mj-field-wide">Email address <small>(optional)</small><input name="customer_email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
-              <label>Ticket category<select name="ticket_category_id" required>\${categoryOptions}</select></label>
-              <label>Quantity<input name="quantity" type="number" inputmode="numeric" min="1" max="\${Math.min(10, categoryAvailability(sellable[0]).available)}" value="1" required></label>
+              <label>Ticket category<select name="ticket_category_id" required>${categoryOptions}</select></label>
+              <label>Quantity<input name="quantity" type="number" inputmode="numeric" min="1" max="${Math.min(10, categoryAvailability(sellable[0]).available)}" value="1" required></label>
             </div>
-            <div class="mj-booking-total"><span>ESTIMATED TOTAL</span><strong id="mj-booking-total">\${escapeHtml(formatPrice(sellable[0].price))}</strong></div>
+            <div class="mj-booking-total"><span>ESTIMATED TOTAL</span><strong id="mj-booking-total">${escapeHtml(formatPrice(sellable[0].price))}</strong></div>
             <div class="mj-turnstile-wrap"><div id="mj-turnstile"></div><p>Protected by Cloudflare Turnstile.</p></div>
             <button class="contact-button mj-reserve-button" type="submit">RESERVE TICKETS <span>↗</span></button>
             <p class="mj-booking-footnote">Reservations expire after 20 minutes if not completed. Payment channels are currently inactive, so do not transfer money until MJ Events confirms the payment instructions.</p>
             <div class="mj-booking-status" id="mj-booking-status" role="status" aria-live="polite"></div>
           </form>
-        \` : '<div class="mj-booking-closed"><strong>Reservations are not open yet.</strong><span>Ticket sales have not started, or all available tickets are currently reserved or sold.</span></div>'}
-      </section>\`;
+        ` : '<div class="mj-booking-closed"><strong>Reservations are not open yet.</strong><span>Ticket sales have not started, or all available tickets are currently reserved or sold.</span></div>'}
+      </section>`;
   }
 
   function loadTurnstileScript() {
@@ -338,7 +338,7 @@
         const message = encodeURIComponent("Hello MJ Events, I have a ticket reservation for " + event.title + ". Booking code: " + booking.booking_code + ". Please confirm payment instructions.");
         const contactUrl = "https://wa.me/201280097256?text=" + message;
         status.classList.add("is-success");
-        status.innerHTML = \`<strong>RESERVATION CREATED — \${escapeHtml(booking.booking_code)}</strong><span>Your \${quantity} ticket reservation is held until \${escapeHtml(expiry)} (Cairo time).</span><span>Payment methods are not active yet. Do not transfer money before MJ confirms the receiving details.</span><a href="\${contactUrl}" target="_blank" rel="noopener noreferrer">CONTACT MJ EVENTS ON WHATSAPP ↗</a>\`;
+        status.innerHTML = `<strong>RESERVATION CREATED — ${escapeHtml(booking.booking_code)}</strong><span>Your ${quantity} ticket reservation is held until ${escapeHtml(expiry)} (Cairo time).</span><span>Payment methods are not active yet. Do not transfer money before MJ confirms the receiving details.</span><a href="${contactUrl}" target="_blank" rel="noopener noreferrer">CONTACT MJ EVENTS ON WHATSAPP ↗</a>`;
         form.querySelectorAll("input,select,button").forEach(control => { control.disabled = true; });
       } catch (error) {
         status.textContent = error.message || "Something went wrong. Please try again.";
