@@ -492,7 +492,7 @@ if (unverifiedTotp) {
     $('#page-content').innerHTML = '<div class="loading-panel"><span class="spinner"></span>Loading ticket categories…</div>';
     const [{ data: categories, error }, { data: events, error: eventsError }] = await Promise.all([
       state.sb.from('mj_ticket_categories').select('*').order('event_id').order('sort_order'),
-      state.sb.from('mj_events').select('id,title').order('starts_at')
+      state.sb.from('mj_events').select('id,title,slug').order('starts_at')
     ]);
     if (error) return showPageError(error, 'Could not load ticket categories.');
     if (eventsError) return showPageError(eventsError, 'Could not load events.');
@@ -569,7 +569,11 @@ if (unverifiedTotp) {
     if (itemError || paymentError || categoryError) return toast(itemError?.message || paymentError?.message || categoryError?.message || 'Could not load booking details.', 'error');
     const event = (state.cache.events || []).find(e => e.id === booking.event_id);
     const categoryMap = Object.fromEntries((categories || []).map(category => [category.id, category.name]));
-    const html = `<div class="quick-list"><div class="quick-row"><span>Booking code</span><strong>${escapeHtml(booking.booking_code)}</strong></div><div class="quick-row"><span>Customer</span><strong>${escapeHtml(booking.customer_name)} · ${escapeHtml(booking.customer_phone)}</strong></div><div class="quick-row"><span>Event</span><strong>${escapeHtml(event?.title || '—')}</strong></div><div class="quick-row"><span>Status</span>${statusPill(booking.status)}</div><div class="quick-row"><span>Total</span><strong>${money(booking.total_amount)}</strong></div></div><h3 style="margin:20px 0 8px">Items</h3>${(items || []).map(i => `<div class="quick-row"><span>${escapeHtml(categoryMap[i.ticket_category_id] || `Category #${i.ticket_category_id}`)} × ${i.quantity}</span><strong>${money(i.line_total ?? Number(i.unit_price)*Number(i.quantity))}</strong></div>`).join('') || '<p class="small muted">No line items.</p>'}<h3 style="margin:20px 0 8px">Payments</h3>${(payments || []).map(p => `<div class="quick-row"><span>${escapeHtml(p.payment_method_code)} · ${statusPill(p.status)}</span><strong>${money(p.amount)}</strong></div>`).join('') || '<p class="small muted">No payment submissions.</p>'}`;
+    const canIssueTestTickets = event?.slug?.startsWith('test-event-') && booking.status === 'pending_payment' && !(payments || []).length;
+    const testIssueAction = canIssueTestTickets
+      ? `<div class="notice-inline" style="margin-top:18px"><strong>Test-only action.</strong> Issues clearly marked TEST QR tickets without recording or approving any payment. Available only for test-event bookings.</div><button class="btn btn-primary" style="margin-top:12px" data-issue-test-tickets="${escapeHtml(booking.id)}">Issue TEST QR tickets (no payment)</button>`
+      : '';
+    const html = `<div class="quick-list"><div class="quick-row"><span>Booking code</span><strong>${escapeHtml(booking.booking_code)}</strong></div><div class="quick-row"><span>Customer</span><strong>${escapeHtml(booking.customer_name)} · ${escapeHtml(booking.customer_phone)}</strong></div><div class="quick-row"><span>Event</span><strong>${escapeHtml(event?.title || '—')}</strong></div><div class="quick-row"><span>Status</span>${statusPill(booking.status)}</div><div class="quick-row"><span>Total</span><strong>${money(booking.total_amount)}</strong></div></div><h3 style="margin:20px 0 8px">Items</h3>${(items || []).map(i => `<div class="quick-row"><span>${escapeHtml(categoryMap[i.ticket_category_id] || `Category #${i.ticket_category_id}`)} × ${i.quantity}</span><strong>${money(i.line_total ?? Number(i.unit_price)*Number(i.quantity))}</strong></div>`).join('') || '<p class="small muted">No line items.</p>'}<h3 style="margin:20px 0 8px">Payments</h3>${(payments || []).map(p => `<div class="quick-row"><span>${escapeHtml(p.payment_method_code)} · ${statusPill(p.status)}</span><strong>${money(p.amount)}</strong></div>`).join('') || '<p class="small muted">No payment submissions.</p>'}${testIssueAction}`;
     openDialog('Booking details', booking.booking_code, html, null);
     $('#editor-form button[type="submit"]').classList.add('hidden');
   }
@@ -616,12 +620,31 @@ if (unverifiedTotp) {
     await renderPayments();
   }
 
+  async function issueTestTickets(bookingId) {
+    const confirmed = window.confirm(
+      'Issue TEST QR tickets for this published test event booking? No payment will be created or approved. The test booking will be marked confirmed and its reserved inventory will be converted to test tickets.'
+    );
+    if (!confirmed) return;
+    const { data, error } = await state.sb.functions.invoke('mj-test-issue-tickets', {
+      body: { booking_id: bookingId }
+    });
+    if (error) {
+      let message = error.message || 'Could not issue test tickets.';
+      try { const payload = await error.context?.json(); if (payload?.error) message = payload.error; } catch (_) {}
+      throw new Error(message);
+    }
+    const result = data?.result || {};
+    toast(`Issued ${result.issued_tickets || 0} TEST QR tickets. No payment was recorded.`);
+    closeDialog();
+    await navigate('tickets');
+  }
+
   async function renderTickets() {
     $('#page-content').innerHTML = '<div class="loading-panel"><span class="spinner"></span>Loading tickets…</div>';
     const { data, error } = await state.sb.from('mj_tickets').select('*').order('issued_at', { ascending: false }).limit(500);
     if (error) return showPageError(error, 'Could not load tickets.');
     state.cache.tickets = data || [];
-    const rows = state.cache.tickets.map(t => `<tr><td><strong class="code-cell">${escapeHtml(t.ticket_code)}</strong></td><td class="code-cell">${escapeHtml(t.qr_token)}</td><td>${statusPill(t.status)}</td><td>${dateTime(t.issued_at)}</td><td><button class="btn btn-ghost btn-small" data-ticket-qr="${t.id}">Show QR</button></td></tr>`).join('');
+    const rows = state.cache.tickets.map(t => `<tr><td><strong class="code-cell">${escapeHtml(t.ticket_code)}</strong>${t.is_test ? '<div style="margin-top:4px"><span class="pill amber">TEST / NO PAYMENT</span></div>' : ''}</td><td class="code-cell">${escapeHtml(t.qr_token)}</td><td>${statusPill(t.status)}</td><td>${dateTime(t.issued_at)}</td><td><button class="btn btn-ghost btn-small" data-ticket-qr="${t.id}">Show QR</button></td></tr>`).join('');
     $('#page-content').innerHTML = `${pageIntro('Tickets & check-in', 'Review issued tickets or validate a QR token at the venue gate. Each ticket can be checked in once.')}
       <section class="panel" style="margin-bottom:16px"><div class="panel-head"><h3>Gate check-in</h3><span class="pill blue">AAL2 admin required</span></div><div class="panel-body"><form id="checkin-form"><div class="checkin-box"><input name="qr_token" required placeholder="Scan or paste QR token UUID"><input name="gate_label" maxlength="100" placeholder="Gate label (e.g. Main gate)"><button class="btn btn-primary" type="submit">Validate ticket</button></div></form><p class="small">A successful check-in changes the ticket status and stores the signed-in admin as the operator. Reused tickets are rejected.</p></div></section>
       ${tablePanel(searchToolbar('Search ticket code or QR token…'), ['Ticket code','QR token','Status','Issued','QR'], rows, 'No tickets issued yet.')}`;
@@ -633,8 +656,12 @@ if (unverifiedTotp) {
     openDialog('Digital ticket QR', ticket.ticket_code, `<div style="display:grid;justify-items:center;gap:14px;padding:8px"><div id="ticket-qr-image" style="padding:14px;background:#fff;border:1px solid #eee;border-radius:12px;min-height:228px;min-width:228px;display:grid;place-items:center"></div><strong class="code-cell">${escapeHtml(ticket.ticket_code)}</strong><span class="small muted">Status: ${escapeHtml(ticket.status)}</span><span class="small muted">Scan this QR at the gate. Keep the token private; it grants admission after successful validation.</span></div>`, null);
     $('#editor-form button[type="submit"]').classList.add('hidden');
     const target = $('#ticket-qr-image');
-    if (window.QRCode) new QRCode(target, { text: ticket.qr_token, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
-    else target.textContent = ticket.qr_token;
+    if (window.QRCode) {
+      new QRCode(target, { text: ticket.qr_token, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+    } else {
+      target.textContent = 'QR library unavailable. Token: ' + ticket.qr_token;
+      toast('QR rendering library did not load. The token is still shown as text.', 'error');
+    }
   }
 
   async function checkInTicket(form) {
@@ -1098,6 +1125,7 @@ if (unverifiedTotp) {
       if (target.hasAttribute('data-new-category')) return openCategoryEditor();
       if (target.dataset.editCategory) return openCategoryEditor(target.dataset.editCategory);
       if (target.dataset.bookingDetail) return showBookingDetail(target.dataset.bookingDetail);
+      if (target.dataset.issueTestTickets) return issueTestTickets(target.dataset.issueTestTickets);
       if (target.dataset.proof) return viewProof(target.dataset.proof);
       if (target.dataset.ticketQr) return showTicketQr(target.dataset.ticketQr);
       if (target.dataset.reviewPayment) return reviewPayment(target.dataset.reviewPayment, target.dataset.decision);
