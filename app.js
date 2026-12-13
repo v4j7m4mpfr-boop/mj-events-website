@@ -158,6 +158,203 @@
     root.innerHTML = '<div class="event-not-found"><p class="section-kicker">EVENT UNAVAILABLE</p><h1>This event is not available right now.</h1><a class="text-link" href="/">Back to MJ Events <span>↗</span></a></div>';
   }
 
+
+  function categoryAvailability(category) {
+    const now = Date.now();
+    const total = Number(category.quantity_total) || 0;
+    const reserved = Number(category.quantity_reserved) || 0;
+    const sold = Number(category.quantity_sold) || 0;
+    const available = Math.max(0, total - reserved - sold);
+    const startsAt = category.sales_start_at ? new Date(category.sales_start_at).getTime() : 0;
+    const endsAt = category.sales_end_at ? new Date(category.sales_end_at).getTime() : Infinity;
+    if (startsAt > now) return { available, sellable: false, message: "Sales open " + formatEventDate(category.sales_start_at) };
+    if (endsAt <= now) return { available, sellable: false, message: "Sales ended" };
+    if (available < 1) return { available, sellable: false, message: "Sold out" };
+    return { available, sellable: true, message: available + " available" };
+  }
+
+  function formatPrice(value) {
+    const amount = Number(value);
+    return "EGP " + (Number.isFinite(amount) ? amount.toLocaleString("en-EG", { maximumFractionDigits: 2 }) : "—");
+  }
+
+  function renderTicketBookingSection(categories) {
+    const sellable = categories.filter(category => categoryAvailability(category).sellable);
+    const categoryCards = categories.length
+      ? categories.map(category => {
+          const availability = categoryAvailability(category);
+          return \`
+            <article class="mj-ticket-card\${availability.sellable ? "" : " is-unavailable"}">
+              <div><p class="mj-ticket-label">TICKET CATEGORY</p><h3>\${escapeHtml(category.name)}</h3>
+                \${category.description ? \`<p class="mj-ticket-description">\${escapeHtml(category.description)}</p>\` : ""}
+              </div>
+              <div class="mj-ticket-meta"><strong>\${escapeHtml(formatPrice(category.price))}</strong><span>\${escapeHtml(availability.message)}</span></div>
+            </article>\`;
+        }).join("")
+      : '<p class="mj-ticket-empty">Ticket categories will be announced soon.</p>';
+
+    const categoryOptions = sellable.map(category => {
+      const availability = categoryAvailability(category);
+      return \`<option value="\${Number(category.id)}" data-price="\${Number(category.price)}" data-max="\${Math.min(10, availability.available)}">\${escapeHtml(category.name)} — \${escapeHtml(formatPrice(category.price))}</option>\`;
+    }).join("");
+
+    return \`
+      <section class="ticket-booking" id="tickets">
+        <div class="ticket-booking-heading">
+          <div><p class="section-kicker">TICKETS / RESERVATIONS</p><h2>BE PART OF<br><em>THE MOMENT.</em></h2></div>
+          <p class="ticket-booking-intro">Choose your ticket category and reserve your place. Each reservation is held for 20 minutes while payment is arranged with the MJ Events team.</p>
+        </div>
+        <div class="mj-ticket-grid">\${categoryCards}</div>
+        \${sellable.length ? \`
+          <form class="mj-booking-form" id="mj-booking-form">
+            <div class="mj-booking-form-heading"><span>01 / YOUR DETAILS</span><span>02 / TICKET SELECTION</span></div>
+            <div class="mj-booking-fields">
+              <label>Full name<input name="customer_name" autocomplete="name" minlength="2" maxlength="160" required placeholder="Your full name"></label>
+              <label>Mobile number<input name="customer_phone" type="tel" autocomplete="tel" minlength="7" maxlength="32" required placeholder="+20 1X XXXX XXXX"></label>
+              <label class="mj-field-wide">Email address <small>(optional)</small><input name="customer_email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
+              <label>Ticket category<select name="ticket_category_id" required>\${categoryOptions}</select></label>
+              <label>Quantity<input name="quantity" type="number" inputmode="numeric" min="1" max="\${Math.min(10, categoryAvailability(sellable[0]).available)}" value="1" required></label>
+            </div>
+            <div class="mj-booking-total"><span>ESTIMATED TOTAL</span><strong id="mj-booking-total">\${escapeHtml(formatPrice(sellable[0].price))}</strong></div>
+            <div class="mj-turnstile-wrap"><div id="mj-turnstile"></div><p>Protected by Cloudflare Turnstile.</p></div>
+            <button class="contact-button mj-reserve-button" type="submit">RESERVE TICKETS <span>↗</span></button>
+            <p class="mj-booking-footnote">Reservations expire after 20 minutes if not completed. Payment channels are currently inactive, so do not transfer money until MJ Events confirms the payment instructions.</p>
+            <div class="mj-booking-status" id="mj-booking-status" role="status" aria-live="polite"></div>
+          </form>
+        \` : '<div class="mj-booking-closed"><strong>Reservations are not open yet.</strong><span>Ticket sales have not started, or all available tickets are currently reserved or sold.</span></div>'}
+      </section>\`;
+  }
+
+  function loadTurnstileScript() {
+    if (window.turnstile) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      let script = document.querySelector('script[data-mj-turnstile]');
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.dataset.mjTurnstile = "true";
+        document.head.appendChild(script);
+      }
+      script.addEventListener("load", resolve, { once: true });
+      script.addEventListener("error", () => reject(new Error("Security check could not be loaded.")), { once: true });
+      if (window.turnstile) resolve();
+    });
+  }
+
+  function initializeTicketBooking(root, event, categories) {
+    const form = root.querySelector("#mj-booking-form");
+    if (!form) return;
+
+    const status = root.querySelector("#mj-booking-status");
+    const submitButton = form.querySelector('button[type="submit"]');
+    const categorySelect = form.elements.ticket_category_id;
+    const quantityInput = form.elements.quantity;
+    const totalDisplay = root.querySelector("#mj-booking-total");
+    let turnstileWidget = null;
+    let turnstileToken = "";
+    let submitting = false;
+
+    const selectedCategory = () => categories.find(category => Number(category.id) === Number(categorySelect.value));
+    const updateSelection = () => {
+      const option = categorySelect.selectedOptions[0];
+      const max = Math.max(1, Number(option?.dataset.max) || 1);
+      quantityInput.max = String(max);
+      if (Number(quantityInput.value) > max) quantityInput.value = String(max);
+      if (Number(quantityInput.value) < 1) quantityInput.value = "1";
+      const price = Number(option?.dataset.price) || 0;
+      totalDisplay.textContent = formatPrice(price * Number(quantityInput.value || 1));
+    };
+    categorySelect.addEventListener("change", updateSelection);
+    quantityInput.addEventListener("input", updateSelection);
+    updateSelection();
+
+    loadTurnstileScript().then(() => {
+      const sitekey = publicConfig.TURNSTILE_SITE_KEY;
+      if (!sitekey || !window.turnstile) throw new Error("The booking security check is not configured.");
+      turnstileWidget = window.turnstile.render(root.querySelector("#mj-turnstile"), {
+        sitekey,
+        action: "mj_booking",
+        callback: token => { turnstileToken = token; },
+        "expired-callback": () => { turnstileToken = ""; },
+        "error-callback": () => { turnstileToken = ""; }
+      });
+    }).catch(error => {
+      status.textContent = error.message || "The security check is unavailable. Please contact MJ Events.";
+      status.classList.add("is-error");
+      submitButton.disabled = true;
+    });
+
+    form.addEventListener("submit", async eventSubmit => {
+      eventSubmit.preventDefault();
+      if (submitting) return;
+      if (!turnstileWidget || !turnstileToken) {
+        status.textContent = "Complete the security check before reserving tickets.";
+        status.classList.add("is-error");
+        return;
+      }
+
+      const category = selectedCategory();
+      const quantity = Number(quantityInput.value);
+      const availability = category ? categoryAvailability(category) : { available: 0, sellable: false };
+      if (!category || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10 || quantity > availability.available) {
+        status.textContent = "Please choose an available ticket category and quantity.";
+        status.classList.add("is-error");
+        return;
+      }
+
+      const formData = new FormData(form);
+      const idempotencyKey = crypto.randomUUID();
+      submitting = true;
+      submitButton.disabled = true;
+      submitButton.textContent = "CREATING RESERVATION…";
+      status.textContent = "";
+      status.classList.remove("is-error", "is-success");
+
+      try {
+        const { data, error } = await publicDb.functions.invoke("mj-create-booking", {
+          body: {
+            event_id: event.id,
+            customer_name: String(formData.get("customer_name") || "").trim(),
+            customer_phone: String(formData.get("customer_phone") || "").trim(),
+            customer_email: String(formData.get("customer_email") || "").trim(),
+            items: [{ ticket_category_id: Number(category.id), quantity }],
+            idempotency_key: idempotencyKey,
+            turnstile_token: turnstileToken
+          }
+        });
+        if (error) {
+          let message = error.message || "The reservation could not be created.";
+          try {
+            const payload = await error.context?.json();
+            if (payload?.error) message = payload.error;
+          } catch (_) {}
+          throw new Error(message);
+        }
+        const booking = data?.booking;
+        if (!booking?.booking_code || !booking?.expires_at) throw new Error("The reservation response was incomplete. Please contact MJ Events.");
+        const expiry = new Intl.DateTimeFormat("en-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" }).format(new Date(booking.expires_at));
+        const message = encodeURIComponent("Hello MJ Events, I have a ticket reservation for " + event.title + ". Booking code: " + booking.booking_code + ". Please confirm payment instructions.");
+        const contactUrl = "https://wa.me/201280097256?text=" + message;
+        status.classList.add("is-success");
+        status.innerHTML = \`<strong>RESERVATION CREATED — \${escapeHtml(booking.booking_code)}</strong><span>Your \${quantity} ticket reservation is held until \${escapeHtml(expiry)} (Cairo time).</span><span>Payment methods are not active yet. Do not transfer money before MJ confirms the receiving details.</span><a href="\${contactUrl}" target="_blank" rel="noopener noreferrer">CONTACT MJ EVENTS ON WHATSAPP ↗</a>\`;
+        form.querySelectorAll("input,select,button").forEach(control => { control.disabled = true; });
+      } catch (error) {
+        status.textContent = error.message || "Something went wrong. Please try again.";
+        status.classList.add("is-error");
+        if (window.turnstile && turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
+        turnstileToken = "";
+      } finally {
+        submitting = false;
+        if (!status.classList.contains("is-success")) {
+          submitButton.disabled = false;
+          submitButton.textContent = "RESERVE TICKETS ↗";
+        }
+      }
+    });
+  }
+
   async function renderLiveEventDetail(root, slug) {
     if (!publicDb) {
       renderEventUnavailable(root);
@@ -166,7 +363,7 @@
 
     const { data: event, error } = await publicDb
       .from("mj_events")
-      .select("slug,title,artist_name,description,venue_name,city,starts_at,doors_open_at,timezone,poster_path,status")
+      .select("id,slug,title,artist_name,description,venue_name,city,starts_at,doors_open_at,timezone,poster_path,status")
       .eq("slug", slug)
       .eq("status", "published")
       .maybeSingle();
@@ -176,6 +373,16 @@
       renderEventUnavailable(root);
       return;
     }
+
+    const { data: ticketCategories, error: categoryError } = await publicDb
+      .from("mj_ticket_categories")
+      .select("id,name,description,price,quantity_total,quantity_reserved,quantity_sold,sales_start_at,sales_end_at,sort_order")
+      .eq("event_id", event.id)
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true })
+      .order("id", { ascending: true });
+
+    if (categoryError) throw categoryError;
 
     const poster = getEventPosterUrl(event.poster_path);
     const background = poster
@@ -210,11 +417,13 @@
         <div class="section-kicker">THE EVENT</div>
         <div><h2>Be part of<br><em>the moment.</em></h2><p>${escapeHtml(description)}</p></div>
       </section>
+      ${renderTicketBookingSection(ticketCategories || [])}
       <section class="event-next">
         <p>NEED MORE INFORMATION?</p>
         <h2>LET'S MAKE IT<br><em>HAPPEN.</em></h2>
         <a class="contact-button" href="${contactUrl}" target="_blank" rel="noopener noreferrer">ENQUIRE ABOUT THIS EVENT <span>↗</span></a>
       </section>`;
+    initializeTicketBooking(root, event, ticketCategories || []);
   }
 
   function renderEventDetail(root) {
