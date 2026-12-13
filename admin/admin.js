@@ -429,6 +429,7 @@ if (unverifiedTotp) {
         <label class="field">Artist / performer<input name="artist_name" maxlength="160" value="${escapeHtml(event.artist_name || '')}"></label>
         <label class="field">Venue<input name="venue_name" maxlength="180" value="${escapeHtml(event.venue_name || '')}"></label>
         <label class="field">City<input name="city" maxlength="100" value="${escapeHtml(event.city || '')}"></label>
+        <label class="field full">Poster image URL or public media path<input name="poster_path" maxlength="1000" value="${escapeHtml(event.poster_path || '')}" placeholder="https://… or events/poster.jpg"><small>Optional. For a storage image, paste its object path inside the public “media” bucket.</small></label>
         <label class="field">Event starts<input name="starts_at" type="datetime-local" required value="${localDateValue(event.starts_at)}"></label>
         <label class="field">Doors open<input name="doors_open_at" type="datetime-local" value="${localDateValue(event.doors_open_at)}"></label>
         <label class="field">Ticket sales start<input name="sales_start_at" type="datetime-local" value="${localDateValue(event.sales_start_at)}"></label>
@@ -467,6 +468,7 @@ if (unverifiedTotp) {
       artist_name: String(fd.get('artist_name') || '').trim() || null,
       venue_name: String(fd.get('venue_name') || '').trim() || null,
       city: String(fd.get('city') || '').trim() || null,
+      poster_path: String(fd.get('poster_path') || '').trim() || null,
       starts_at: new Date(startsAt).toISOString(),
       doors_open_at: fd.get('doors_open_at') ? new Date(fd.get('doors_open_at')).toISOString() : null,
       sales_start_at: fd.get('sales_start_at') ? new Date(fd.get('sales_start_at')).toISOString() : null,
