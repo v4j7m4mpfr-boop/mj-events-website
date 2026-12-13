@@ -9,7 +9,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css"> <script src="./app.js" defer></script>
+<link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./admin/config.js"></script>
+  <script src="./app.js" defer></script>
 </head>
 <body>
   <div class="site-shell">
@@ -24,6 +27,7 @@
         <a href="#about">About</a>
         <a href="#services">What we do</a>
         <a href="#philosophy">Why MJ</a>
+        <a href="#upcoming" id="upcoming-nav-link" hidden>Upcoming</a>
         <a href="#work">Our work</a>
         <a href="/senioro.html">Senioro Store <span class="senioro-nav-mark">↗</span></a>
         <a href="#impact">Our impact</a>
@@ -56,6 +60,20 @@
         </div>
       </div>
 
+      <section class="upcoming-section" id="upcoming" aria-labelledby="upcoming-title" hidden>
+        <div class="upcoming-inner section-pad">
+          <div class="upcoming-heading">
+            <div>
+              <div class="section-kicker">WHAT'S NEXT / MJ EVENTS</div>
+              <p class="upcoming-overline">THE NEXT CHAPTER STARTS HERE</p>
+              <h2 id="upcoming-title">UPCOMING<br><em>EVENTS.</em></h2>
+            </div>
+            <p class="upcoming-intro">The next moments we're bringing to life. Explore the upcoming MJ Events productions.</p>
+          </div>
+          <div class="upcoming-grid" id="upcoming-events" aria-live="polite"></div>
+        </div>
+      </section>
+
       <section class="intro-section section-pad" id="about">
         <div class="section-kicker"><span>01</span> / ABOUT MJ</div>
         <div class="intro-grid">
@@ -74,7 +92,6 @@
         <div class="about-visual">
           <img src="./public/images/our%20team.jpg" alt="The MJ Events team" loading="lazy">
           <img src="./public/images/our%20team%202.jpg" alt="MJ Events team working on an event" loading="lazy">
-          <div
         </div>
       </section>
 
