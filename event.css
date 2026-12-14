@@ -54,12 +54,11 @@
  .mj-reserve-button{width:100%}
 }
 
-
-/* CLEAN EDITORIAL SECTION HEADLINES */
+/* BOLDER EVENT SECTION HEADLINES */
 .event-story h2,
 .event-next h2,
 .ticket-booking-heading h2 {
   font-family: "DM Sans", sans-serif;
-  font-weight: 500;
-  letter-spacing: -.045em;
+  font-weight: 700;
+  letter-spacing: -.05em;
 }
