@@ -1045,3 +1045,49 @@
 
 /* HEADER LOGO — blend its black JPEG background into the hero */
 .brand img { mix-blend-mode: screen; }
+
+
+/* UPCOMING EVENTS — refined glass cards and CTA */
+.upcoming-card {
+  position: relative;
+  background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.025));
+  border: 1px solid rgba(255,255,255,.19);
+  border-radius: 18px;
+  box-shadow: 0 18px 55px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.12);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.upcoming-card:hover {
+  transform: translateY(-7px);
+  border-color: rgba(255,255,255,.34);
+  background: linear-gradient(145deg, rgba(255,255,255,.14), rgba(255,255,255,.045));
+  box-shadow: 0 24px 65px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.16);
+}
+.upcoming-card-content { padding: 26px 27px 30px; }
+.upcoming-date { color: rgba(255,255,255,.58); }
+.upcoming-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 46px;
+  margin-top: 27px;
+  padding: 0 22px;
+  border: 1px solid rgba(255,255,255,.28);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.045));
+  color: #fff;
+  font: 600 9px var(--font);
+  letter-spacing: .16em;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 8px 24px rgba(0,0,0,.18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: background .3s ease, border-color .3s ease, transform .3s ease, box-shadow .3s ease;
+}
+.upcoming-cta b { display: none; }
+.upcoming-card:hover .upcoming-cta {
+  transform: translateY(-2px);
+  border-color: rgba(255,255,255,.48);
+  background: linear-gradient(135deg, rgba(255,255,255,.23), rgba(255,255,255,.08));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 12px 30px rgba(0,0,0,.24);
+}
