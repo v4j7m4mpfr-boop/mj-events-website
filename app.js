@@ -591,40 +591,6 @@
         <div><h2>Made for the moment.</h2><p>${event.description}</p></div>
       </section>
       <section class="event-gallery"><div class="section-kicker">EVENT GALLERY</div><div class="detail-gallery">${images}</div></section>
-    <section class="event-next">
-  <p>HAVE A MOMENT IN MIND?</p>
-
-  <a class="contact-button" href="https://wa.me/201280097256?text=Hello%20MJ%20Events!%20I%27m%20interested%20in%20your%20event%20services%20and%20would%20like%20to%20know%20more." target="_blank" rel="noopener noreferrer">
-    CONTACT MJ EVENTS <span>↗</span>
-  </a>
-
-<div class="social-links">
-
-  <!-- Instagram -->
-  <a href="https://www.instagram.com/" target="_blank" class="social-icon" aria-label="Instagram">
-    <svg viewBox="0 0 24 24" fill="none">
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5"/>
-      <circle cx="12" cy="12" r="4"/>
-      <circle cx="17.5" cy="6.8" r="1" fill="currentColor" stroke="none"/>
-    </svg>
-  </a>
-
-  <!-- Facebook -->
-  <a href="https://www.facebook.com/" target="_blank" class="social-icon" aria-label="Facebook">
-    <svg viewBox="0 0 24 24" fill="currentColor">
-      <path d="M13.5 21v-8h2.7l.4-3h-3.1V8.2c0-.9.3-1.5 1.6-1.5h1.6V4a17 17 0 0 0-2.4-.2c-2.5 0-4.2 1.5-4.2 4.3V10H7.5v3h2.6v8z"/>
-    </svg>
-  </a>
-
-  <!-- TikTok -->
-  <a href="https://www.tiktok.com/" target="_blank" class="social-icon" aria-label="TikTok">
-    <svg viewBox="0 0 24 24" fill="currentColor">
-      <path d="M19.6 7.3a6.3 6.3 0 0 1-3.7-1.2v8.1a5.8 5.8 0 1 1-5.8-5.8c.4 0 .8 0 1.2.1v3a2.8 2.8 0 1 0 1.8 2.7V3h3a6.3 6.3 0 0 0 3.5 4.3z"/>
-    </svg>
-  </a>
-
-</div>
-
-</section>`;
+`;
   }
 })();
