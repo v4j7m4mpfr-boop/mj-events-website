@@ -68,7 +68,7 @@
 .event-page .event-hero{position:relative}
 .event-page .back-link{
   position:absolute;
-  top:118px;
+  top:156px;
   left:8vw;
   z-index:2;
   display:inline-flex;
@@ -88,7 +88,6 @@
   letter-spacing:.15em;
   transition:background .25s ease,border-color .25s ease,transform .25s ease;
 }
-.event-page .back-link span{font-size:14px;line-height:1;color:#fff}
 .event-page .back-link:hover{
   background:rgba(255,255,255,.17);
   border-color:rgba(255,255,255,.48);
@@ -96,7 +95,7 @@
 }
 @media(max-width:650px){
   .event-page .back-link{
-    top:96px;
+    top:134px;
     left:6vw;
     padding:12px 15px;
     gap:20px;
