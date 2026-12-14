@@ -118,7 +118,7 @@
       : `<div class="upcoming-poster-placeholder"><span>MJ EVENTS</span><strong>${escapeHtml(event.title)}</strong><small>THE NEXT BIG MOMENT</small></div>`;
 
     return `
-      <article class="upcoming-card">
+      <article class="upcoming-card async-content">
         <a class="upcoming-card-link" href="${href}">
           <div class="upcoming-visual">
             ${visual}
@@ -133,6 +133,15 @@
           </div>
         </a>
       </article>`;
+  }
+
+  function revealAsyncContent(root) {
+    if (!root) return;
+    const items = root.matches?.(".async-content") ? [root] : Array.from(root.children);
+    items.forEach(item => item.classList.add("async-content"));
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => items.forEach(item => item.classList.add("is-loaded")));
+    });
   }
 
   function renderUpcomingSkeletons(count = 3) {
@@ -203,6 +212,7 @@
     }
 
     grid.innerHTML = events.map(renderUpcomingCard).join("");
+    revealAsyncContent(grid);
     section.hidden = false;
     const navLink = document.getElementById("upcoming-nav-link");
     if (navLink) navLink.hidden = false;
@@ -477,6 +487,7 @@
         <h2>LET'S MAKE IT<br><em>HAPPEN.</em></h2>
         <a class="contact-button" href="${contactUrl}" target="_blank" rel="noopener noreferrer">ENQUIRE ABOUT THIS EVENT <span>↗</span></a>
       </section>`;
+    revealAsyncContent(root);
     initializeTicketBooking(root, event, ticketCategories || []);
   }
 
