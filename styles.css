@@ -1330,3 +1330,48 @@
 @media (prefers-reduced-motion: reduce) {
   .service-card { transition: none; }
 }
+
+
+/* SERVICE CARDS — REMOVE COUNTERS, ADD A SUBTLE MJ RED ACCENT */
+.service-no { display: none !important; }
+.service-card {
+  isolation: isolate;
+  overflow: hidden;
+  border-color: rgba(229,9,20,.16);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(229,9,20,.075), transparent 42%),
+    linear-gradient(145deg, rgba(255,255,255,.9), rgba(255,255,255,.56));
+}
+.service-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 26px;
+  right: 26px;
+  height: 2px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, transparent, rgba(229,9,20,.68), transparent);
+  opacity: .55;
+  transition: opacity .3s ease, left .3s ease, right .3s ease;
+}
+.service-card:hover {
+  border-color: rgba(229,9,20,.3);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(229,9,20,.12), transparent 46%),
+    linear-gradient(145deg, rgba(255,255,255,.98), rgba(255,255,255,.68));
+}
+.service-card:hover::before { opacity: 1; left: 18px; right: 18px; }
+.service-card:active {
+  transform: translateY(-2px) scale(.985);
+  box-shadow: 0 8px 22px rgba(28,24,20,.09), inset 0 1px 0 #fff;
+}
+@media (hover: none) {
+  .service-card:active {
+    transform: scale(.985);
+    border-color: rgba(229,9,20,.34);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .service-card::before { transition: none; }
+}
