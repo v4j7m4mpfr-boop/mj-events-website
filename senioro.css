@@ -1441,3 +1441,53 @@ button {
   font-weight: 700;
   letter-spacing: -.05em;
 }
+
+
+/* COMING SOON — temporary full-screen storefront entrance */
+body > :not(.sr-coming-soon) {
+  display: none !important;
+}
+
+.sr-coming-soon {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #27070d;
+  color: #f5f0e8;
+}
+
+.sr-coming-soon-image,
+.sr-coming-soon-shade {
+  position: absolute;
+  inset: 0;
+}
+
+.sr-coming-soon-image {
+  background: url("./public/images/senioro-hero.jpg.jpeg") center 48% / cover no-repeat;
+  animation: sr-image-reveal 1.5s ease both;
+}
+
+.sr-coming-soon-shade {
+  background: rgba(20, 4, 9, .28);
+}
+
+.sr-coming-soon p {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 18px 28px;
+  border: 1px solid rgba(255,255,255,.48);
+  border-radius: 999px;
+  background: rgba(255,255,255,.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fffaf3;
+  font-family: var(--sans);
+  font-size: clamp(11px, 1.2vw, 14px);
+  font-weight: 500;
+  letter-spacing: .38em;
+  text-indent: .38em;
+}
