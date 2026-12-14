@@ -1177,3 +1177,23 @@
   font-weight: 700;
   letter-spacing: -.05em;
 }
+
+
+/* SECTION LABEL TYPOGRAPHY — MJ homepage */
+.intro-section > .section-kicker,
+.services-section .section-heading > .section-kicker,
+.philosophy-section > .section-kicker,
+.work-section .work-heading .section-kicker {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+@media (max-width: 640px) {
+  .intro-section > .section-kicker,
+  .services-section .section-heading > .section-kicker,
+  .philosophy-section > .section-kicker,
+  .work-section .work-heading .section-kicker {
+    font-size: 11px;
+  }
+}
