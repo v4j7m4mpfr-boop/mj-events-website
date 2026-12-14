@@ -1443,7 +1443,7 @@ button {
 }
 
 
-/* COMING SOON — temporary full-screen storefront entrance */
+/* COMING SOON — editorial campaign entrance */
 body > :not(.sr-coming-soon) {
   display: none !important;
 }
@@ -1452,8 +1452,6 @@ body > :not(.sr-coming-soon) {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  display: grid;
-  place-items: center;
   overflow: hidden;
   background: #27070d;
   color: #f5f0e8;
@@ -1467,27 +1465,161 @@ body > :not(.sr-coming-soon) {
 
 .sr-coming-soon-image {
   background: url("./public/images/senioro-hero.jpg.jpeg") center 48% / cover no-repeat;
-  animation: sr-image-reveal 1.5s ease both;
+  transform: scale(1.035);
+  animation: sr-image-reveal 1.8s cubic-bezier(.2,.7,.2,1) both;
 }
 
 .sr-coming-soon-shade {
-  background: rgba(20, 4, 9, .28);
+  background:
+    linear-gradient(90deg, rgba(18,3,8,.78) 0%, rgba(18,3,8,.48) 42%, rgba(18,3,8,.08) 100%),
+    linear-gradient(0deg, rgba(18,3,8,.58) 0%, transparent 38%, rgba(18,3,8,.22) 100%);
 }
 
-.sr-coming-soon p {
+.sr-coming-soon-content {
   position: relative;
   z-index: 1;
-  margin: 0;
-  padding: 18px 28px;
-  border: 1px solid rgba(255,255,255,.48);
-  border-radius: 999px;
-  background: rgba(255,255,255,.08);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: #fffaf3;
+  min-height: 100svh;
+  padding: clamp(26px, 5vw, 68px) clamp(24px, 7vw, 108px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sr-coming-soon-top,
+.sr-coming-soon-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
   font-family: var(--sans);
-  font-size: clamp(11px, 1.2vw, 14px);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .28em;
+}
+
+.sr-coming-soon-top span:first-child {
+  font-family: var(--serif);
+  font-size: 25px;
   font-weight: 500;
-  letter-spacing: .38em;
-  text-indent: .38em;
+  letter-spacing: .02em;
+}
+
+.sr-coming-soon-top span:last-child {
+  opacity: .78;
+}
+
+.sr-coming-soon-main {
+  width: min(760px, 76vw);
+  margin: auto 0;
+  padding: clamp(46px, 8vh, 90px) 0;
+  animation: sr-coming-copy-in 1s .2s both;
+}
+
+.sr-coming-soon-kicker {
+  display: inline-block;
+  margin-bottom: 18px;
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .3em;
+}
+
+.sr-coming-soon-main h1 {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: clamp(76px, 14.5vw, 218px);
+  font-weight: 700;
+  line-height: .76;
+  letter-spacing: -.095em;
+  text-transform: uppercase;
+}
+
+.sr-coming-soon-main h1 em {
+  display: inline-block;
+  margin: .13em 0 0 .34em;
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: -.075em;
+}
+
+.sr-coming-soon-main > p {
+  margin: clamp(28px, 5vh, 54px) 0 0 8px;
+  padding-left: 17px;
+  border-left: 1px solid rgba(245,240,232,.7);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.8;
+  letter-spacing: .24em;
+}
+
+.sr-coming-soon-bottom {
+  padding-top: 18px;
+  border-top: 1px solid rgba(245,240,232,.35);
+  font-size: 8px;
+  letter-spacing: .22em;
+  opacity: .82;
+}
+
+@keyframes sr-coming-copy-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 640px) {
+  .sr-coming-soon-image {
+    background-position: 58% center;
+  }
+
+  .sr-coming-soon-shade {
+    background:
+      linear-gradient(90deg, rgba(18,3,8,.64), rgba(18,3,8,.16)),
+      linear-gradient(0deg, rgba(18,3,8,.58), transparent 60%);
+  }
+
+  .sr-coming-soon-content {
+    padding: 26px 22px 24px;
+  }
+
+  .sr-coming-soon-top,
+  .sr-coming-soon-bottom {
+    font-size: 7px;
+    letter-spacing: .18em;
+  }
+
+  .sr-coming-soon-top span:first-child {
+    font-size: 21px;
+  }
+
+  .sr-coming-soon-main {
+    width: 100%;
+    padding: 40px 0;
+  }
+
+  .sr-coming-soon-kicker {
+    font-size: 7px;
+    letter-spacing: .2em;
+  }
+
+  .sr-coming-soon-main h1 {
+    font-size: clamp(76px, 19vw, 122px);
+    letter-spacing: -.09em;
+  }
+
+  .sr-coming-soon-main h1 em {
+    margin-left: .2em;
+  }
+
+  .sr-coming-soon-main > p {
+    margin-top: 34px;
+    margin-left: 3px;
+    font-size: 8px;
+    letter-spacing: .17em;
+  }
+
+  .sr-coming-soon-bottom {
+    align-items: flex-end;
+    font-size: 6px;
+    letter-spacing: .12em;
+  }
 }
