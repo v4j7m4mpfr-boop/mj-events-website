@@ -500,7 +500,6 @@
       ${renderTicketBookingSection(ticketCategories || [])}
       <section class="event-next">
         <p>NEED MORE INFORMATION?</p>
-        <h2>LET'S MAKE IT<br><em>HAPPEN.</em></h2>
         <a class="contact-button" href="${contactUrl}" target="_blank" rel="noopener noreferrer">ENQUIRE ABOUT THIS EVENT <span>↗</span></a>
       </section>`;
     revealAsyncContent(root);
@@ -594,7 +593,6 @@
       <section class="event-gallery"><div class="section-kicker">EVENT GALLERY</div><div class="detail-gallery">${images}</div></section>
     <section class="event-next">
   <p>HAVE A MOMENT IN MIND?</p>
-  <h2>LET'S MAKE IT<br><em>HAPPEN.</em></h2>
 
   <a class="contact-button" href="https://wa.me/201280097256?text=Hello%20MJ%20Events!%20I%27m%20interested%20in%20your%20event%20services%20and%20would%20like%20to%20know%20more." target="_blank" rel="noopener noreferrer">
     CONTACT MJ EVENTS <span>↗</span>
