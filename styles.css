@@ -2064,7 +2064,7 @@
   display: block !important;
   visibility: visible !important;
   opacity: 1 !important;
-  mix-blend-mode: screen !important;
+  mix-blend-mode: normal !important;
   background: transparent !important;
   filter: none !important;
 }
