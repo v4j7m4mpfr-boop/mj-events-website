@@ -2091,3 +2091,24 @@
   .philosophy-grid article:nth-child(3) h3 { font-size: 15.5px; }
   .philosophy-grid article:nth-child(3) p { font-size: 10px; }
 }
+
+
+/* MOBILE — CENTER THE CREATIVITY CARD COPY */
+@media (max-width: 640px) {
+  .philosophy-grid article:nth-child(3) {
+    text-align: center;
+  }
+  .philosophy-grid article:nth-child(3) > span {
+    display: block;
+    width: 100%;
+    text-align: center;
+  }
+  .philosophy-grid article:nth-child(3) h3,
+  .philosophy-grid article:nth-child(3) p {
+    width: 100%;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    text-align: center;
+  }
+}
