@@ -1738,3 +1738,49 @@ body > :not(.sr-coming-soon) {
     font-size: 8px;
   }
 }
+
+
+/* FOOTER — final spacing and editorial link treatment */
+.sr-footer-main {
+  align-items: start;
+}
+.sr-footer-brand p {
+  max-width: 340px;
+  font-size: 13px !important;
+  line-height: 1.85;
+  letter-spacing: .01em;
+}
+.sr-footer-column {
+  gap: 18px;
+}
+.sr-footer-column > span {
+  letter-spacing: 2.4px;
+}
+.sr-footer-column a {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 4px;
+  line-height: 1.5;
+}
+.sr-footer-column a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 1px;
+  background: #702338;
+  transition: width .3s ease;
+}
+.sr-footer-column a:hover::after {
+  width: 100%;
+}
+@media (max-width: 650px) {
+  .sr-footer-main {
+    gap: 38px 22px;
+  }
+  .sr-footer-brand p {
+    max-width: 310px;
+    line-height: 1.8;
+  }
+}
