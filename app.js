@@ -297,7 +297,7 @@
             </div>
             <div class="mj-booking-total"><span>ESTIMATED TOTAL</span><strong id="mj-booking-total">${escapeHtml(formatPrice(sellable[0].price))}</strong></div>
             <div class="mj-turnstile-wrap"><div id="mj-turnstile"></div><p>Protected by Cloudflare Turnstile.</p></div>
-            <button class="contact-button mj-reserve-button" type="submit">RESERVE TICKETS <span>↗</span></button>
+            <button class="contact-button mj-reserve-button" type="submit">RESERVE A TICKET</button>
             <p class="mj-booking-footnote">Reservations expire after 20 minutes if not completed. Payment channels are currently inactive, so do not transfer money until MJ Events confirms the payment instructions.</p>
             <div class="mj-booking-status" id="mj-booking-status" role="status" aria-live="polite"></div>
           </form>
@@ -429,7 +429,7 @@
         submitting = false;
         if (!status.classList.contains("is-success")) {
           submitButton.disabled = false;
-          submitButton.textContent = "RESERVE TICKETS ↗";
+          submitButton.textContent = "RESERVE A TICKET";
         }
       }
     });
@@ -493,14 +493,10 @@
         <div><span>VENUE</span><strong>${escapeHtml(venue)}</strong></div>
         <div><span>LOCATION</span><strong>${escapeHtml(city)}</strong></div>
       </section>
-      <section class="event-story">
-        <div class="section-kicker">THE EVENT</div>
-        <div><h2>Be part of<br><em>the moment.</em></h2><p>${escapeHtml(description)}</p></div>
-      </section>
       ${renderTicketBookingSection(ticketCategories || [])}
       <section class="event-next">
         <p>NEED MORE INFORMATION?</p>
-        <a class="contact-button" href="${contactUrl}" target="_blank" rel="noopener noreferrer">ENQUIRE ABOUT THIS EVENT <span>↗</span></a>
+        <a class="contact-button" href="${contactUrl}" target="_blank" rel="noopener noreferrer">ENQUIRE ABOUT THIS EVENT</a>
       </section>`;
     revealAsyncContent(root);
     initializeTicketBooking(root, event, ticketCategories || []);
