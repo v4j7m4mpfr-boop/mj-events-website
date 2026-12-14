@@ -1623,3 +1623,74 @@ body > :not(.sr-coming-soon) {
     letter-spacing: .12em;
   }
 }
+
+
+/* NAVBAR — three balanced glass links aligned to the right */
+.sr-nav {
+  margin-left: auto;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.sr-nav a {
+  min-width: 112px;
+  text-align: center;
+}
+.sr-nav .sr-bag {
+  background: rgba(112,35,56,.34);
+  border-color: rgba(255,255,255,.34);
+}
+
+/* Single-product collection layout */
+.sr-grid {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 520px;
+}
+
+/* HERO CTA — remove arrow spacing and lower it on mobile */
+.sr-intro-btn {
+  gap: 0;
+}
+@media (max-width: 760px) {
+  .sr-intro-btn {
+    margin-top: 118px !important;
+  }
+
+  .sr-header {
+    height: 82px;
+    padding: 0 5%;
+  }
+
+  .sr-brand {
+    font-size: 29px;
+  }
+
+  .sr-brand small {
+    font-size: 6px;
+    letter-spacing: 2px;
+  }
+
+  .sr-nav {
+    gap: 6px;
+  }
+
+  .sr-nav a {
+    min-width: 0;
+    padding: 9px 10px;
+    font-size: 7px;
+    letter-spacing: .65px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 390px) {
+  .sr-header {
+    padding: 0 4%;
+  }
+  .sr-nav {
+    gap: 4px;
+  }
+  .sr-nav a {
+    padding: 8px 7px;
+    font-size: 6.5px;
+  }
+}
