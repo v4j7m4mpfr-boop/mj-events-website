@@ -2056,3 +2056,15 @@
   .site-footer small { grid-column: 1 / -1; }
 }
 
+
+
+/* MJ LOGO — RESTORE VISIBILITY AND BLEND BLACK CANVAS */
+.site-header .brand img,
+.site-footer .footer-brand img {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  mix-blend-mode: screen !important;
+  background: transparent !important;
+  filter: none !important;
+}
