@@ -221,3 +221,10 @@ textarea {
     flex-direction: column;
   }
 }
+
+/* SIMPLE, CLEAN FORM SECTION HEADLINES */
+.feedback-section h2 {
+  font-family: "DM Sans", sans-serif;
+  font-weight: 500;
+  letter-spacing: -.035em;
+}
