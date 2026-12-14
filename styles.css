@@ -2056,11 +2056,3 @@
   .site-footer small { grid-column: 1 / -1; }
 }
 
-
-/* LOGO — REMOVE THE BLACK IMAGE CANVAS ON DARK SURFACES */
-.brand img,
-.footer-brand img {
-  mix-blend-mode: screen;
-  background: transparent;
-  filter: brightness(1.06) contrast(1.04);
-}
