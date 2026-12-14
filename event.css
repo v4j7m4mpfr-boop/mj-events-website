@@ -103,3 +103,302 @@
   }
   .event-page .event-hero-content .back-link{margin-bottom:0}
 }
+
+
+/* PREMIUM TICKET EXPERIENCE — glass categories and refined reservation form */
+.ticket-booking {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 8% 12%, rgba(153,63,82,.09), transparent 38%),
+    radial-gradient(ellipse at 92% 82%, rgba(153,63,82,.07), transparent 34%),
+    #eeece7;
+}
+
+.ticket-booking::before {
+  content: "";
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  top: 18%;
+  right: -220px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.42);
+  filter: blur(70px);
+  pointer-events: none;
+}
+
+.ticket-booking-heading,
+.mj-ticket-grid,
+.mj-booking-form,
+.mj-booking-closed {
+  position: relative;
+  z-index: 1;
+}
+
+.ticket-booking-heading .section-kicker {
+  letter-spacing: .2em;
+  font-weight: 700;
+}
+
+.ticket-booking-heading h2 {
+  line-height: .94;
+}
+
+.ticket-booking-heading h2 em {
+  color: #8f293c;
+}
+
+.mj-ticket-grid {
+  gap: 16px;
+}
+
+.mj-ticket-card {
+  position: relative;
+  min-height: 158px;
+  align-items: center;
+  padding: 28px 30px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.82);
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(255,255,255,.78), rgba(255,255,255,.38));
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+  box-shadow: 0 14px 38px rgba(54,35,34,.055), inset 0 1px 0 rgba(255,255,255,.9);
+  transition: transform .35s ease, box-shadow .35s ease, border-color .35s ease;
+}
+
+.mj-ticket-card::after {
+  content: "";
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  right: -70px;
+  top: -85px;
+  border-radius: 50%;
+  background: rgba(139,41,60,.07);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+.mj-ticket-card:not(.is-unavailable):hover {
+  transform: translateY(-4px);
+  border-color: rgba(139,41,60,.24);
+  box-shadow: 0 20px 46px rgba(54,35,34,.09), inset 0 1px 0 #fff;
+}
+
+.mj-ticket-card.is-unavailable {
+  opacity: .58;
+}
+
+.mj-ticket-label {
+  margin-bottom: 13px;
+  color: #96364a;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .2em;
+}
+
+.mj-ticket-card h3 {
+  color: #191617;
+  font-size: clamp(22px, 2.2vw, 29px);
+}
+
+.mj-ticket-description {
+  max-width: 390px;
+  color: #77706e;
+}
+
+.mj-ticket-meta {
+  position: relative;
+  z-index: 1;
+  gap: 8px;
+}
+
+.mj-ticket-meta strong {
+  color: #72283b;
+  font-size: 18px;
+}
+
+.mj-ticket-meta span {
+  color: #77706e;
+  font-size: 9px;
+}
+
+.mj-booking-form {
+  max-width: 900px;
+  margin: 54px auto 0;
+  padding: clamp(25px, 4vw, 44px);
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(255,255,255,.82), rgba(255,255,255,.53));
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: 0 22px 65px rgba(49,31,31,.075), inset 0 1px 0 #fff;
+}
+
+.mj-booking-form-heading {
+  color: #873247;
+  font-size: 8px;
+  letter-spacing: .18em;
+}
+
+.mj-booking-fields {
+  gap: 24px;
+}
+
+.mj-booking-fields label {
+  gap: 10px;
+  color: #554c4b;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .06em;
+}
+
+.mj-booking-fields input,
+.mj-booking-fields select {
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid rgba(64,48,47,.13);
+  border-radius: 9px;
+  background: rgba(255,255,255,.64);
+  color: #211a1b;
+  box-shadow: inset 0 1px 2px rgba(35,20,20,.025);
+  transition: border-color .25s ease, box-shadow .25s ease, background .25s ease;
+}
+
+.mj-booking-fields input:focus,
+.mj-booking-fields select:focus {
+  border-color: rgba(139,41,60,.55);
+  background: rgba(255,255,255,.92);
+  box-shadow: 0 0 0 3px rgba(139,41,60,.08);
+}
+
+.mj-booking-total {
+  margin-top: 6px;
+  padding: 24px 0;
+  border-top: 1px solid rgba(64,48,47,.12);
+}
+
+.mj-booking-total strong {
+  color: #792b3e;
+  font-size: 25px;
+}
+
+.mj-reserve-button,
+.event-next .contact-button {
+  position: relative;
+  min-height: 56px;
+  padding: 0 30px;
+  gap: 0;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 8px;
+  background: linear-gradient(120deg, #78283d, #9c4054) !important;
+  color: #fff !important;
+  box-shadow: 0 10px 28px rgba(120,40,61,.2), inset 0 1px 0 rgba(255,255,255,.18);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: transform .3s ease, box-shadow .3s ease, filter .3s ease;
+}
+
+.mj-reserve-button:hover:not(:disabled),
+.event-next .contact-button:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.08);
+  box-shadow: 0 15px 34px rgba(120,40,61,.27), inset 0 1px 0 rgba(255,255,255,.2);
+}
+
+.mj-reserve-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.mj-booking-footnote {
+  margin-top: 20px;
+  color: #817977;
+  font-size: 10px;
+}
+
+.mj-booking-closed {
+  padding: 30px;
+  border: 1px solid rgba(255,255,255,.8);
+  border-radius: 14px;
+  background: rgba(255,255,255,.58);
+  box-shadow: 0 12px 35px rgba(54,35,34,.05);
+}
+
+.mj-booking-closed strong {
+  color: #241b1d;
+}
+
+.event-next {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(145,54,74,.1), transparent 58%),
+    #e9e6e0;
+}
+
+.event-next .contact-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 250px;
+  margin-top: 18px;
+}
+
+@media (max-width: 700px) {
+  .ticket-booking {
+    padding: 76px 6vw 82px;
+  }
+
+  .mj-ticket-grid {
+    gap: 12px;
+  }
+
+  .mj-ticket-card {
+    min-height: 132px;
+    padding: 21px 19px;
+    border-radius: 13px;
+    gap: 12px;
+  }
+
+  .mj-ticket-card h3 {
+    font-size: 22px;
+  }
+
+  .mj-ticket-meta strong {
+    font-size: 15px;
+  }
+
+  .mj-booking-form {
+    margin-top: 35px;
+    padding: 24px 18px;
+    border-radius: 15px;
+  }
+
+  .mj-booking-form-heading {
+    gap: 10px;
+    font-size: 7px;
+  }
+
+  .mj-booking-fields {
+    gap: 17px;
+  }
+
+  .mj-booking-fields input,
+  .mj-booking-fields select {
+    height: 49px;
+  }
+
+  .mj-reserve-button,
+  .event-next .contact-button {
+    width: 100%;
+    min-height: 54px;
+  }
+
+  .event-next .contact-button {
+    margin-top: 18px;
+  }
+}
