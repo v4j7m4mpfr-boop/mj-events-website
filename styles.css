@@ -1197,3 +1197,14 @@
     font-size: 11px;
   }
 }
+
+
+/* MORE BREATHING ROOM BETWEEN ABOUT CTA AND TEAM INTRO */
+.intro-section .team-heading {
+  margin-top: 76px;
+}
+@media (max-width: 640px) {
+  .intro-section .team-heading {
+    margin-top: 56px;
+  }
+}
