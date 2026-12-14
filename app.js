@@ -47,12 +47,22 @@
     });
   }
 
-  loadUpcomingEvents().catch(error => console.warn("Upcoming events could not be loaded:", error));
+  loadUpcomingEvents().catch(error => {
+    console.warn("Upcoming events could not be loaded:", error);
+    const grid = document.getElementById("upcoming-events");
+    const section = document.getElementById("upcoming");
+    if (grid) {
+      grid.innerHTML = "";
+      grid.removeAttribute("aria-busy");
+    }
+    if (section) section.hidden = true;
+  });
 
   const eventRoot = document.getElementById("event-detail");
   if (eventRoot) {
     const liveSlug = new URLSearchParams(window.location.search).get("slug");
     if (liveSlug) {
+      eventRoot.innerHTML = renderEventPageSkeleton();
       renderLiveEventDetail(eventRoot, liveSlug).catch(error => {
         console.error("Live event could not be loaded:", error);
         renderEventUnavailable(eventRoot);
@@ -125,10 +135,53 @@
       </article>`;
   }
 
+  function renderUpcomingSkeletons(count = 3) {
+    return Array.from({ length: count }, () => `
+      <article class="upcoming-card skeleton-card" aria-hidden="true">
+        <div class="upcoming-visual skeleton-shape"></div>
+        <div class="upcoming-card-content">
+          <div class="skeleton-line skeleton-date"></div>
+          <div class="skeleton-line skeleton-title"></div>
+          <div class="skeleton-line skeleton-copy"></div>
+          <div class="skeleton-line skeleton-cta"></div>
+        </div>
+      </article>`).join("");
+  }
+
+  function renderEventPageSkeleton() {
+    return `
+      <section class="event-hero event-skeleton-hero" aria-hidden="true">
+        <div class="event-hero-content">
+          <div class="skeleton-line skeleton-back"></div>
+          <div class="skeleton-line skeleton-kicker"></div>
+          <div class="skeleton-line skeleton-event-title"></div>
+          <div class="skeleton-line skeleton-subtitle"></div>
+        </div>
+      </section>
+      <section class="event-facts event-skeleton-facts" aria-hidden="true">
+        <div><span class="skeleton-line skeleton-fact-label"></span><strong class="skeleton-line skeleton-fact-value"></strong></div>
+        <div><span class="skeleton-line skeleton-fact-label"></span><strong class="skeleton-line skeleton-fact-value"></strong></div>
+        <div><span class="skeleton-line skeleton-fact-label"></span><strong class="skeleton-line skeleton-fact-value"></strong></div>
+      </section>
+      <section class="event-story event-skeleton-story" aria-hidden="true">
+        <div class="skeleton-line skeleton-kicker"></div>
+        <div><div class="skeleton-line skeleton-story-title"></div><div class="skeleton-line skeleton-story-copy"></div><div class="skeleton-line skeleton-story-copy short"></div></div>
+      </section>
+      <section class="ticket-booking event-skeleton-tickets" aria-hidden="true">
+        <div class="skeleton-line skeleton-story-title"></div>
+        <div class="skeleton-ticket-grid"><div class="skeleton-ticket"></div><div class="skeleton-ticket"></div></div>
+        <div class="skeleton-booking-form"><div class="skeleton-line skeleton-form-line"></div><div class="skeleton-line skeleton-form-line"></div><div class="skeleton-line skeleton-form-line"></div></div>
+      </section>`;
+  }
+
   async function loadUpcomingEvents() {
     const section = document.getElementById("upcoming");
     const grid = document.getElementById("upcoming-events");
     if (!section || !grid || !publicDb) return;
+
+    grid.innerHTML = renderUpcomingSkeletons();
+    section.hidden = false;
+    grid.setAttribute("aria-busy", "true");
 
     const { data, error } = await publicDb
       .from("mj_events")
@@ -140,7 +193,9 @@
 
     if (error) throw error;
     const events = Array.isArray(data) ? data : [];
+    grid.removeAttribute("aria-busy");
     if (!events.length) {
+      grid.innerHTML = "";
       section.hidden = true;
       const navLink = document.getElementById("upcoming-nav-link");
       if (navLink) navLink.hidden = true;
