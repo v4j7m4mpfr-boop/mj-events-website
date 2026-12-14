@@ -6,6 +6,22 @@
       })
     : null;
 
+  const eventsGrid = document.getElementById("events-grid");
+  const moreEventsButton = document.getElementById("show-more-events");
+  if (eventsGrid && moreEventsButton) {
+    const hiddenEventCards = eventsGrid.querySelectorAll(".event-card:nth-child(n+7)");
+    if (!hiddenEventCards.length) {
+      moreEventsButton.closest(".work-foot")?.remove();
+    } else {
+      moreEventsButton.addEventListener("click", () => {
+        eventsGrid.classList.add("is-expanded");
+        moreEventsButton.setAttribute("aria-expanded", "true");
+        moreEventsButton.closest(".work-foot")?.classList.add("is-expanded");
+        moreEventsButton.remove();
+      });
+    }
+  }
+
   const menuButton = document.getElementById("menu-toggle");
   const nav = document.getElementById("main-nav");
 
