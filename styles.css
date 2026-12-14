@@ -2068,3 +2068,26 @@
   background: transparent !important;
   filter: none !important;
 }
+
+
+/* MOBILE COPY FIT — CREATIVITY CARD */
+@media (max-width: 640px) {
+  .philosophy-grid article:nth-child(3) h3 {
+    max-width: 100%;
+    font-size: clamp(16px, 4.15vw, 19px);
+    line-height: 1.13;
+    letter-spacing: -.04em;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .philosophy-grid article:nth-child(3) p {
+    max-width: 100%;
+    font-size: 10.5px;
+    line-height: 1.62;
+    overflow-wrap: break-word;
+  }
+}
+@media (max-width: 360px) {
+  .philosophy-grid article:nth-child(3) h3 { font-size: 15.5px; }
+  .philosophy-grid article:nth-child(3) p { font-size: 10px; }
+}
