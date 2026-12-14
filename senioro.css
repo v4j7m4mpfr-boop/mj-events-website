@@ -1808,3 +1808,148 @@ body > :not(.sr-coming-soon) {
     font-size: 8px !important;
   }
 }
+
+
+/* =========================================
+   SENIORO — FLOATING GLASS NAVBAR
+   ========================================= */
+.sr-header {
+  position: absolute;
+  top: 18px;
+  left: 4%;
+  width: 92%;
+  height: 78px;
+  padding: 0 30px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 16px;
+  background:
+    linear-gradient(110deg, rgba(255,255,255,.105), rgba(255,255,255,.035) 55%, rgba(112,35,56,.12)),
+    rgba(28, 12, 18, .42);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  box-shadow:
+    0 12px 40px rgba(0,0,0,.13),
+    inset 0 1px 0 rgba(255,255,255,.13);
+}
+
+.sr-brand {
+  font-size: 34px;
+  letter-spacing: -1.5px;
+  text-shadow: 0 2px 18px rgba(0,0,0,.14);
+}
+
+.sr-brand small {
+  margin-top: 7px;
+  font-size: 7px;
+  letter-spacing: 2.8px;
+  opacity: .78;
+}
+
+.sr-nav {
+  gap: 8px;
+}
+
+.sr-nav a {
+  min-width: 0;
+  padding: 12px 17px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: rgba(255,255,255,.82);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.05px;
+  transition: color .3s ease, background .3s ease, border-color .3s ease, transform .3s ease;
+}
+
+.sr-nav a:hover {
+  color: #fff;
+  background: rgba(255,255,255,.09);
+  border-color: rgba(255,255,255,.13);
+  transform: translateY(-1px);
+}
+
+.sr-nav .sr-bag {
+  margin-left: 5px;
+  padding: 12px 21px;
+  color: #fff;
+  border: 1px solid rgba(255,235,239,.32);
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(132,48,72,.72), rgba(83,25,43,.58));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 5px 18px rgba(0,0,0,.12);
+}
+
+.sr-nav .sr-bag:hover {
+  background: linear-gradient(135deg, rgba(151,58,84,.88), rgba(101,31,52,.76));
+  border-color: rgba(255,255,255,.48);
+}
+
+@media (max-width: 760px) {
+  .sr-header {
+    top: 10px;
+    left: 3%;
+    width: 94%;
+    height: 68px;
+    padding: 0 13px;
+    border-radius: 13px;
+  }
+
+  .sr-brand {
+    flex: 0 0 auto;
+    font-size: 24px;
+    letter-spacing: -1.1px;
+  }
+
+  .sr-brand small {
+    margin-top: 5px;
+    font-size: 5.5px;
+    letter-spacing: 1.9px;
+  }
+
+  .sr-nav {
+    flex: 0 1 auto;
+    gap: 2px;
+  }
+
+  .sr-nav a {
+    padding: 9px 8px;
+    font-size: 6.5px;
+    letter-spacing: .45px;
+    white-space: nowrap;
+  }
+
+  .sr-nav .sr-bag {
+    margin-left: 2px;
+    padding: 9px 9px;
+  }
+}
+
+@media (max-width: 390px) {
+  .sr-header {
+    padding: 0 10px;
+  }
+
+  .sr-brand {
+    font-size: 22px;
+  }
+
+  .sr-brand small {
+    font-size: 5px;
+    letter-spacing: 1.6px;
+  }
+
+  .sr-nav {
+    gap: 0;
+  }
+
+  .sr-nav a {
+    padding: 8px 6px;
+    font-size: 6px;
+    letter-spacing: .3px;
+  }
+
+  .sr-nav .sr-bag {
+    padding: 8px 7px;
+  }
+}
