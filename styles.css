@@ -1041,3 +1041,7 @@
 @media (prefers-reduced-motion: reduce) {
   .upcoming-card, .upcoming-visual > img, .upcoming-cta b { transition: none; }
 }
+
+
+/* HEADER LOGO — blend its black JPEG background into the hero */
+.brand img { mix-blend-mode: screen; }
