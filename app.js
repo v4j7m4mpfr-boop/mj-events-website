@@ -112,7 +112,6 @@
         <a class="upcoming-card-link" href="${href}">
           <div class="upcoming-visual">
             ${visual}
-            <span class="upcoming-number">${String(index + 1).padStart(2, "0")}</span>
             <span class="upcoming-badge">UPCOMING EVENT</span>
           </div>
           <div class="upcoming-card-content">
