@@ -2112,3 +2112,25 @@
     text-align: center;
   }
 }
+
+
+/* MOBILE — LEFT-ALIGN THE CREATIVITY LABEL AND FEATURED IMPACT STAT */
+@media (max-width: 640px) {
+  .philosophy-grid article:nth-child(3) > span {
+    display: block;
+    width: 100%;
+    text-align: left;
+  }
+
+  .stats-grid .stat-featured {
+    text-align: left;
+  }
+  .stats-grid .stat-featured .stat-index,
+  .stats-grid .stat-featured strong,
+  .stats-grid .stat-featured p {
+    width: 100%;
+    text-align: left;
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
