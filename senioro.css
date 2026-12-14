@@ -1784,3 +1784,27 @@ body > :not(.sr-coming-soon) {
     line-height: 1.8;
   }
 }
+
+
+/* FOOTER SIGNATURE — creator credit */
+.sr-footer-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #847a72;
+  font-size: 9px !important;
+  letter-spacing: 1.05px;
+  white-space: nowrap;
+}
+.sr-footer-credit strong {
+  color: #702338;
+  font-weight: 700;
+  letter-spacing: 1.25px;
+}
+@media (max-width: 650px) {
+  .sr-footer-credit {
+    white-space: normal;
+    line-height: 1.8;
+    font-size: 8px !important;
+  }
+}
