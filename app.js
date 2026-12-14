@@ -575,7 +575,7 @@
         <div class="event-hero-bg" style="background-image:url('./public/images/${encodeURIComponent(event.images[0])}')"></div>
         <div class="event-hero-overlay"></div>
         <div class="event-hero-content">
-          <a class="back-link" href="/#work">BACK TO OUR EVENTS <span aria-hidden="true">↗</span></a>
+          <a class="back-link" href="/#work">BACK TO OUR EVENTS</a>
           <p class="section-kicker">${event.year} / ${event.type.toUpperCase()}</p>
           <h1>${event.artist}</h1>
           <p class="event-subtitle">${event.title || event.type}</p>
