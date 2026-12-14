@@ -1645,3 +1645,32 @@
   }
   .work-section .event-title h3 { font-size: 17px; }
 }
+
+
+/* OUR EVENTS — REVEAL THE REST IN PLACE */
+.work-section .events-grid:not(.is-expanded) .event-card:nth-child(n+7) {
+  display: none;
+}
+.work-section .more-events-button {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+.work-section .more-events-button span {
+  display: inline-block;
+  margin-left: 7px;
+  transition: transform .25s ease;
+}
+.work-section .more-events-button:hover span {
+  transform: translateY(3px);
+}
+.work-section .events-grid.is-expanded .event-card:nth-child(n+7) {
+  animation: moreEventsReveal .45s ease both;
+}
+@keyframes moreEventsReveal {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
