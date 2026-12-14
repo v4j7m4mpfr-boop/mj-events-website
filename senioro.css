@@ -1433,11 +1433,11 @@ button {
   }
 }
 
-/* CLEAN SECTION HEADLINES — KEEP SENIORO BRAND SERIF FOR PRODUCT TITLES */
+/* BOLDER SENIORO SECTION HEADLINES */
 .sr-section-head h2,
 .sr-banner h2,
 .sr-feedback-content h2 {
   font-family: "DM Sans", sans-serif;
-  font-weight: 500;
-  letter-spacing: -.045em;
+  font-weight: 700;
+  letter-spacing: -.05em;
 }
