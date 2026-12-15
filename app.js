@@ -77,7 +77,7 @@
   loadArchiveEvents().catch(error => {
     console.warn("Event archive could not be loaded:", error);
     const grid = document.getElementById("events-grid");
-    if (grid) grid.innerHTML = '<div class="archive-empty">The event archive is temporarily unavailable.</div>';
+    // Keep the original homepage event cards visible if the database is temporarily unavailable.
   });
 
   const eventRoot = document.getElementById("event-detail");
@@ -266,11 +266,10 @@
   async function loadArchiveEvents() {
     const grid = document.getElementById("events-grid");
     if (!grid || !publicDb) return;
-    grid.innerHTML = '<div class="archive-loading">Loading event stories…</div>';
     const { data: events, error } = await publicDb
       .from("mj_events")
       .select("id,slug,title,artist_name,venue_name,city,starts_at,timezone,poster_path,event_type,date_label")
-      .eq("status", "completed")
+      .in("status", ["published", "completed"])
       .order("starts_at", { ascending: false });
     if (error) throw error;
 
