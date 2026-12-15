@@ -269,7 +269,7 @@
     const { data: events, error } = await publicDb
       .from("mj_events")
       .select("id,slug,title,artist_name,venue_name,city,starts_at,timezone,poster_path,event_type,date_label")
-      .in("status", ["published", "completed"])
+      .or(`status.eq.completed,and(status.eq.published,starts_at.lt.${new Date().toISOString()})`)
       .order("starts_at", { ascending: false });
     if (error) throw error;
 
@@ -287,9 +287,19 @@
 
     const covers = new Map();
     media.filter(item => item.is_cover && item.media_type === "image").forEach(item => covers.set(item.event_id, item));
-    grid.innerHTML = events?.length
-      ? events.map(event => renderArchiveEventCard(event, covers.get(event.id) || media.find(item => item.event_id === event.id && item.media_type === "image"))).join("")
-      : '<div class="archive-empty">Event stories will appear here as they are published.</div>';
+    // Keep the original seven homepage stories as a safe fallback if no
+    // public archive records exist yet; do not replace them with an empty state.
+    if (events?.length) {
+      grid.innerHTML = events.map(event => renderArchiveEventCard(
+        event,
+        covers.get(event.id) || media.find(item => item.event_id === event.id && item.media_type === "image")
+      )).join("");
+    }
+
+    const moreEventsButton = document.getElementById("show-more-events");
+    if (moreEventsButton && (events?.length || 0) <= 6) {
+      moreEventsButton.closest(".work-foot")?.remove();
+    }
   }
 
   function renderEventUnavailable(root) {
