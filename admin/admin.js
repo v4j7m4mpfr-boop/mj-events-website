@@ -593,7 +593,7 @@ if (unverifiedTotp) {
       <section class="panel media-upload-panel">
         <div class="panel-head"><div><h3>Upload to this event</h3><p class="small">Images and MP4 / WebM videos · up to 50 MB per file.</p></div><span class="eyebrow">02 / MEDIA UPLOAD</span></div>
         <form id="media-upload-form" class="panel-body" data-event-id="${event.id}">
-          <label class="media-upload-drop"><span class="media-upload-icon">＋</span><strong>Add photos or videos</strong><small>Choose multiple files. Uploads to public events appear on the website automatically. Draft event media stays hidden.</small><input type="file" name="media_files" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" multiple required></label>
+          <label class="media-upload-drop"><span class="media-upload-icon">＋</span><strong>Add photos or videos</strong><small>Choose multiple files. Uploads to public events appear on the website automatically. Draft event media stays hidden.</small><input type="file" name="media_files" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif,video/mp4,video/webm" multiple required></label>
           <div class="media-save-row"><span class="small">Uploaded files are stored in the MJ Event Media bucket.</span><button class="btn btn-primary" type="submit">Upload selected files</button></div>
         </form>
       </section>
