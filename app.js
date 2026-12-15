@@ -95,6 +95,22 @@
   }
 
 
+  // Keep already-open public pages in sync with edits made in the Admin dashboard.
+  // The companion migration adds these tables to Supabase Realtime publication.
+  if (publicDb?.channel && (document.getElementById("events-grid") || document.getElementById("upcoming-events") || eventRoot)) {
+    let liveRefreshTimer = null;
+    publicDb.channel("mj-public-content-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "mj_events" }, () => {
+        window.clearTimeout(liveRefreshTimer);
+        liveRefreshTimer = window.setTimeout(() => window.location.reload(), 500);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "mj_event_media" }, () => {
+        window.clearTimeout(liveRefreshTimer);
+        liveRefreshTimer = window.setTimeout(() => window.location.reload(), 500);
+      })
+      .subscribe();
+  }
+
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, character => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
