@@ -324,6 +324,7 @@ if (unverifiedTotp) {
       element.classList.toggle('hidden', element.dataset.brandOnly !== brand);
     });
     if ((brand === 'mj' && ['products','categories-sr','orders','inventory','reviews','shipping'].includes(state.section)) ||
+        (brand === 'senioro' && state.section === 'media') ||
         (brand === 'senioro' && ['events','categories-mj','bookings','payments','tickets','payment-methods'].includes(state.section))) {
       navigate('overview');
     } else {
@@ -416,7 +417,7 @@ if (unverifiedTotp) {
     const rows = state.cache.events.map(event => `<tr>
       <td><strong>${escapeHtml(event.title)}</strong><div class="muted small">${escapeHtml(event.slug)}</div></td>
       <td>${escapeHtml(event.artist_name || '—')}</td><td>${escapeHtml(event.venue_name || '—')}${event.city ? `<div class="muted small">${escapeHtml(event.city)}</div>` : ''}</td>
-      <td>${dateTime(event.starts_at)}</td><td>${statusPill(event.status)}</td>
+      <td>${escapeHtml(event.date_label || dateTime(event.starts_at))}</td><td>${statusPill(event.status)}</td>
       <td><div class="row-actions"><button class="btn btn-ghost btn-small" data-edit-event="${event.id}">Edit</button><button class="btn btn-ghost btn-small" data-manage-event-media="${event.id}">Media</button><button class="btn btn-ghost btn-small" data-event-categories="${event.id}">Tickets</button></div></td>
     </tr>`).join('');
     $('#page-content').innerHTML = `${pageIntro('Events', 'Create and manage the events shown on the MJ Events website.', '<button class="btn btn-primary" data-new-event>+ New event</button>')}${tablePanel(searchToolbar('Search events…'), ['Event','Artist','Venue','Start date','Status','Actions'], rows, 'No events yet. Create the first event.')}`;
