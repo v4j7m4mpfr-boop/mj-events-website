@@ -2183,7 +2183,9 @@
   max-height: 82px;
   object-fit: contain;
   object-position: left center;
-  mix-blend-mode: normal;
+  mix-blend-mode: screen !important;
+  transform: scale(1.55);
+  transform-origin: left center;
   filter: drop-shadow(0 4px 12px rgba(0,0,0,.28));
 }
 .site-header .main-nav {
