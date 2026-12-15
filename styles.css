@@ -2167,21 +2167,24 @@
 .site-header .brand {
   position: relative;
   z-index: 121;
-  flex: 0 0 118px;
-  width: 118px;
-  height: 74px;
+  flex: 0 0 104px;
+  width: 104px;
+  height: 82px;
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  overflow: visible;
 }
 .site-header .brand img {
   display: block;
-  width: 100%;
-  max-width: 118px;
-  max-height: 70px;
-  height: auto;
+  width: 104px;
+  max-width: 104px;
+  height: 82px;
+  max-height: 82px;
   object-fit: contain;
   object-position: left center;
+  mix-blend-mode: normal;
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,.28));
 }
 .site-header .main-nav {
   position: static;
@@ -2227,8 +2230,8 @@
 
 @media (max-width: 1120px) and (min-width: 981px) {
   .site-header { width: calc(100% - 5vw); gap: 16px; }
-  .site-header .brand { flex-basis: 96px; width: 96px; }
-  .site-header .brand img { max-width: 96px; max-height: 62px; }
+  .site-header .brand { flex-basis: 88px; width: 88px; }
+  .site-header .brand img { width: 88px; max-width: 88px; height: 76px; max-height: 76px; }
   .site-header .main-nav { gap: 10px; padding: 9px 10px; }
   .site-header .main-nav a { font-size: 8px; letter-spacing: .045em; }
   .site-header .main-nav .nav-contact { padding: 11px 13px; }
@@ -2240,8 +2243,8 @@
     height: 70px;
     gap: 16px;
   }
-  .site-header .brand { flex-basis: 104px; width: 104px; height: 66px; }
-  .site-header .brand img { max-width: 104px; max-height: 62px; }
+  .site-header .brand { flex-basis: 92px; width: 92px; height: 66px; }
+  .site-header .brand img { width: 92px; max-width: 92px; height: 66px; max-height: 66px; }
   .site-header .menu-toggle {
     display: flex;
     flex: 0 0 46px;
@@ -2304,6 +2307,6 @@
 }
 @media (max-width: 420px) {
   .site-header { width: calc(100% - 9vw); }
-  .site-header .brand { flex-basis: 92px; width: 92px; }
-  .site-header .brand img { max-width: 92px; max-height: 58px; }
+  .site-header .brand { flex-basis: 84px; width: 84px; }
+  .site-header .brand img { width: 84px; max-width: 84px; height: 62px; max-height: 62px; }
 }
