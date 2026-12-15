@@ -335,7 +335,7 @@ if (unverifiedTotp) {
   function navigate(section) {
     state.section = section;
     if (section !== 'media') state.selectedEventId = null;
-    $$$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.section === section));
+    $('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.section === section));
     renderCurrentSection();
   }
 
