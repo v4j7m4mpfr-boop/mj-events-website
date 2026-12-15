@@ -593,12 +593,12 @@ if (unverifiedTotp) {
       <section class="panel media-upload-panel">
         <div class="panel-head"><div><h3>Upload to this event</h3><p class="small">Images and MP4 / WebM videos · up to 50 MB per file.</p></div><span class="eyebrow">02 / MEDIA UPLOAD</span></div>
         <form id="media-upload-form" class="panel-body" data-event-id="${event.id}">
-          <label class="media-upload-drop"><span class="media-upload-icon">＋</span><strong>Add photos or videos</strong><small>Choose multiple files. New uploads start as Hidden until you publish them.</small><input type="file" name="media_files" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" multiple required></label>
+          <label class="media-upload-drop"><span class="media-upload-icon">＋</span><strong>Add photos or videos</strong><small>Choose multiple files. Uploads to public events appear on the website automatically. Draft event media stays hidden.</small><input type="file" name="media_files" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" multiple required></label>
           <div class="media-save-row"><span class="small">Uploaded files are stored in the MJ Event Media bucket.</span><button class="btn btn-primary" type="submit">Upload selected files</button></div>
         </form>
       </section>
       <section class="media-gallery-panel">
-        <div class="media-gallery-heading"><div><span class="eyebrow">03 / EVENT GALLERY</span><h3>Gallery assets <span>${state.cache.eventMedia.length}</span></h3></div><div class="media-gallery-counts"><span>${state.cache.eventMedia.filter(item => item.is_published).length} published</span><span>${state.cache.eventMedia.filter(item => !item.is_published).length} hidden</span></div></div>
+        <div class="media-gallery-heading"><div><span class="eyebrow">03 / EVENT GALLERY</span><h3>Gallery assets <span>${state.cache.eventMedia.length}</span></h3></div><div class="media-gallery-counts"><span>${state.cache.eventMedia.filter(item => item.is_published).length} published</span><span>${state.cache.eventMedia.filter(item => !item.is_published).length} hidden</span>${state.cache.eventMedia.some(item => !item.is_published) && ['published','completed'].includes(event.status) ? '<button class="btn btn-primary btn-small" data-publish-all-event-media>Publish all hidden</button>' : ''}</div></div>
         <div class="media-assets-grid">${mediaCards || '<div class="empty-panel">No media uploaded for this event yet.</div>'}</div>
       </section>`;
   }
@@ -645,46 +645,96 @@ if (unverifiedTotp) {
     closeDialog(); toast('Media details updated.'); await renderEventMediaManager(state.selectedEventId);
   }
 
+  async function prepareEventUpload(file) {
+    const extension = (file.name.split('.').pop() || '').toLowerCase();
+    const isHeic = ['image/heic','image/heif'].includes((file.type || '').toLowerCase()) || ['heic','heif'].includes(extension);
+    if (isHeic) {
+      if (typeof window.heic2any !== 'function') throw new Error('HEIC converter did not load. Refresh the dashboard and try again.');
+      const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+      const jpegBlob = Array.isArray(converted) ? converted[0] : converted;
+      const name = file.name.replace(/\.(heic|heif)$/i, '') + '.jpg';
+      return new File([jpegBlob], name, { type: 'image/jpeg', lastModified: file.lastModified });
+    }
+    return file;
+  }
+
   async function uploadEventMedia(form) {
     const eventId = form.dataset.eventId;
     const input = form.querySelector('input[type="file"]');
     const files = [...(input?.files || [])];
     if (!files.length) throw new Error('Choose at least one photo or video.');
     const allowed = new Set(['image/jpeg','image/png','image/webp','image/avif','image/gif','video/mp4','video/webm']);
-    for (const file of files) {
-      if (!allowed.has(file.type)) throw new Error(`Unsupported file type: ${file.name}`);
-      if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name} is larger than 50 MB.`);
-    }
     const submit = form.querySelector('button[type="submit"]');
-    setBusy(submit, true, 'Uploading…');
+    const event = state.cache.activeMediaEvent || {};
+    const publishOnUpload = ['published', 'completed'].includes(event.status);
+    let hasCover = (state.cache.eventMedia || []).some(item => item.is_cover);
     let uploaded = 0;
+    const failures = [];
+    setBusy(submit, true, 'Uploading…');
     try {
-      for (const file of files) {
-        const extension = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const storagePath = `${eventId}/${crypto.randomUUID()}.${extension}`;
-        const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
-        const { error: uploadError } = await state.sb.storage.from('mj-event-media').upload(storagePath, file, {
-          cacheControl: '31536000', upsert: false, contentType: file.type
-        });
-        if (uploadError) throw uploadError;
-        const { error: insertError } = await state.sb.from('mj_event_media').insert({
-          event_id: eventId, media_type: mediaType, storage_path: storagePath,
-          alt_text: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
-          is_published: false, is_cover: false, sort_order: state.cache.eventMedia?.length + uploaded || uploaded,
-          created_by: state.user.id
-        });
-        if (insertError) {
-          await state.sb.storage.from('mj-event-media').remove([storagePath]);
-          throw insertError;
+      for (const originalFile of files) {
+        let storagePath = '';
+        try {
+          if (originalFile.size > 50 * 1024 * 1024) throw new Error('File is larger than 50 MB.');
+          const file = await prepareEventUpload(originalFile);
+          if (!allowed.has(file.type)) throw new Error('Unsupported format. Use JPG, PNG, WebP, GIF, MP4 or WebM.');
+          if (file.size > 50 * 1024 * 1024) throw new Error('Converted file is larger than 50 MB.');
+          const extension = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+          storagePath = `${eventId}/${crypto.randomUUID()}.${extension}`;
+          const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+          const { error: uploadError } = await state.sb.storage.from('mj-event-media').upload(storagePath, file, {
+            cacheControl: '31536000', upsert: false, contentType: file.type
+          });
+          if (uploadError) throw uploadError;
+          const isCover = publishOnUpload && !hasCover && mediaType === 'image';
+          const { error: insertError } = await state.sb.from('mj_event_media').insert({
+            event_id: eventId, media_type: mediaType, storage_path: storagePath,
+            alt_text: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+            is_published: publishOnUpload, is_cover: isCover,
+            sort_order: (state.cache.eventMedia?.length || 0) + uploaded,
+            created_by: state.user.id
+          });
+          if (insertError) {
+            await state.sb.storage.from('mj-event-media').remove([storagePath]);
+            throw insertError;
+          }
+          uploaded++;
+          if (isCover) hasCover = true;
+        } catch (error) {
+          if (storagePath) {
+            try { await state.sb.storage.from('mj-event-media').remove([storagePath]); } catch (_) {}
+          }
+          failures.push(`${originalFile.name}: ${error.message || 'Upload failed'}`);
         }
-        uploaded++;
       }
     } finally {
       setBusy(submit, false);
     }
-    toast(`${uploaded} media file${uploaded === 1 ? '' : 's'} uploaded as Hidden.`);
     form.reset();
+    if (uploaded) {
+      toast(publishOnUpload
+        ? `${uploaded} file${uploaded === 1 ? '' : 's'} uploaded and published on the website.`
+        : `${uploaded} file${uploaded === 1 ? '' : 's'} uploaded. This event is still a draft, so its gallery remains private.`);
+    }
+    if (failures.length) {
+      toast(`${failures.length} file${failures.length === 1 ? '' : 's'} could not be uploaded: ${failures.slice(0, 2).join(' · ')}`, 'error');
+    }
+    if (!uploaded && !failures.length) throw new Error('No files were uploaded.');
     await renderEventMediaManager(eventId);
+  }
+
+  async function publishAllHiddenEventMedia() {
+    const event = state.cache.activeMediaEvent || {};
+    if (!['published', 'completed'].includes(event.status)) {
+      throw new Error('Publish or complete this event first. Draft event galleries stay private.');
+    }
+    const { error } = await state.sb.from('mj_event_media')
+      .update({ is_published: true, updated_at: new Date().toISOString() })
+      .eq('event_id', event.id)
+      .eq('is_published', false);
+    if (error) throw error;
+    toast('All hidden media is now published on the website.');
+    await renderEventMediaManager(event.id);
   }
 
   async function toggleEventMedia(mediaId) {
@@ -1413,6 +1463,7 @@ if (unverifiedTotp) {
       if (target.dataset.toggleEventMedia) return toggleEventMedia(target.dataset.toggleEventMedia);
       if (target.dataset.setEventCover) return setEventCover(target.dataset.setEventCover);
       if (target.dataset.deleteEventMedia) return deleteEventMedia(target.dataset.deleteEventMedia);
+      if (target.hasAttribute('data-publish-all-event-media')) return publishAllHiddenEventMedia();
       if (target.dataset.eventCategories) { await renderTicketCategories(); return; }
       if (target.hasAttribute('data-new-category')) return openCategoryEditor();
       if (target.dataset.editCategory) return openCategoryEditor(target.dataset.editCategory);
