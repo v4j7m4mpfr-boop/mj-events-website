@@ -109,7 +109,7 @@ CREATE POLICY "mj admins delete event media objects"
 -- The year is preserved as date_label. The stored January 1 timestamp is a
 -- sorting/required-field placeholder only; replace it with the exact event date
 -- in Admin whenever that date is known.
-INSERT INTO public.mj_events
+INSERT INTO public.mj_events AS current_event
   (slug, title, artist_name, description, venue_name, city, starts_at, timezone, status, event_type, date_label)
 VALUES
   ('hamaki-2021', 'Mohamed Hamaki', 'Mohamed Hamaki',
@@ -134,12 +134,12 @@ VALUES
    'A landmark mass gathering in Alexandria, bringing thousands together for an unforgettable Ramadan experience, in the presence of the Governor of Alexandria.',
    'Antoniadis Gardens', 'Alexandria, Egypt', '2025-01-02 12:00:00+02', 'Africa/Cairo', 'completed', 'MASS GATHERING', '2025')
 ON CONFLICT (slug) DO UPDATE SET
-  artist_name = COALESCE(public.mj_events.artist_name, EXCLUDED.artist_name),
-  description = COALESCE(public.mj_events.description, EXCLUDED.description),
-  venue_name = COALESCE(public.mj_events.venue_name, EXCLUDED.venue_name),
-  city = COALESCE(public.mj_events.city, EXCLUDED.city),
-  event_type = COALESCE(public.mj_events.event_type, EXCLUDED.event_type),
-  date_label = COALESCE(public.mj_events.date_label, EXCLUDED.date_label);
+  artist_name = COALESCE(current_event.artist_name, EXCLUDED.artist_name),
+  description = COALESCE(current_event.description, EXCLUDED.description),
+  venue_name = COALESCE(current_event.venue_name, EXCLUDED.venue_name),
+  city = COALESCE(current_event.city, EXCLUDED.city),
+  event_type = COALESCE(current_event.event_type, EXCLUDED.event_type),
+  date_label = COALESCE(current_event.date_label, EXCLUDED.date_label);
 
 -- Preserve the current homepage galleries as managed media records. These
 -- point to the existing deployed site assets until replaced with uploaded files.
