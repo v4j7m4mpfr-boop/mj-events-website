@@ -19,11 +19,13 @@
     mfaEnrollSecret: null,
     mfaIsEnrollment: false,
     cache: {},
+    selectedEventId: null,
   };
 
   const SECTION_META = {
     overview: ['Overview', 'WORKSPACE / OVERVIEW'],
     events: ['Events', 'MJ EVENTS / EVENTS'],
+    media: ['Media Library', 'MJ EVENTS / MEDIA LIBRARY'],
     'categories-mj': ['Ticket categories', 'MJ EVENTS / TICKET CATEGORIES'],
     bookings: ['Bookings', 'MJ EVENTS / BOOKINGS'],
     payments: ['Payments', 'MJ EVENTS / PAYMENTS'],
@@ -415,7 +417,7 @@ if (unverifiedTotp) {
       <td><strong>${escapeHtml(event.title)}</strong><div class="muted small">${escapeHtml(event.slug)}</div></td>
       <td>${escapeHtml(event.artist_name || '—')}</td><td>${escapeHtml(event.venue_name || '—')}${event.city ? `<div class="muted small">${escapeHtml(event.city)}</div>` : ''}</td>
       <td>${dateTime(event.starts_at)}</td><td>${statusPill(event.status)}</td>
-      <td><div class="row-actions"><button class="btn btn-ghost btn-small" data-edit-event="${event.id}">Edit</button><button class="btn btn-ghost btn-small" data-event-categories="${event.id}">Tickets</button></div></td>
+      <td><div class="row-actions"><button class="btn btn-ghost btn-small" data-edit-event="${event.id}">Edit</button><button class="btn btn-ghost btn-small" data-manage-event-media="${event.id}">Media</button><button class="btn btn-ghost btn-small" data-event-categories="${event.id}">Tickets</button></div></td>
     </tr>`).join('');
     $('#page-content').innerHTML = `${pageIntro('Events', 'Create and manage the events shown on the MJ Events website.', '<button class="btn btn-primary" data-new-event>+ New event</button>')}${tablePanel(searchToolbar('Search events…'), ['Event','Artist','Venue','Start date','Status','Actions'], rows, 'No events yet. Create the first event.')}`;
   }
@@ -429,7 +431,9 @@ if (unverifiedTotp) {
         <label class="field">Artist / performer<input name="artist_name" maxlength="160" value="${escapeHtml(event.artist_name || '')}"></label>
         <label class="field">Venue<input name="venue_name" maxlength="180" value="${escapeHtml(event.venue_name || '')}"></label>
         <label class="field">City<input name="city" maxlength="100" value="${escapeHtml(event.city || '')}"></label>
-        <label class="field full">Poster image URL or public media path<input name="poster_path" maxlength="1000" value="${escapeHtml(event.poster_path || '')}" placeholder="https://… or events/poster.jpg"><small>Optional. For a storage image, paste its object path inside the public “media” bucket.</small></label>
+        <label class="field">Event type<input name="event_type" maxlength="80" value="${escapeHtml(event.event_type || '')}" placeholder="LIVE CONCERT"></label>
+        <label class="field">Display date label<input name="date_label" maxlength="80" value="${escapeHtml(event.date_label || '')}" placeholder="2026 or 14 November 2026"><small>Use a year label for older events when the exact day is not known.</small></label>
+        <label class="field full">Legacy poster path<input name="poster_path" maxlength="1000" value="${escapeHtml(event.poster_path || '')}" placeholder="Optional legacy media path"><small>New cover images are uploaded and selected from the event Media Library.</small></label>
         <label class="field">Event starts<input name="starts_at" type="datetime-local" required value="${localDateValue(event.starts_at)}"></label>
         <label class="field">Doors open<input name="doors_open_at" type="datetime-local" value="${localDateValue(event.doors_open_at)}"></label>
         <label class="field">Ticket sales start<input name="sales_start_at" type="datetime-local" value="${localDateValue(event.sales_start_at)}"></label>
@@ -469,6 +473,8 @@ if (unverifiedTotp) {
       venue_name: String(fd.get('venue_name') || '').trim() || null,
       city: String(fd.get('city') || '').trim() || null,
       poster_path: String(fd.get('poster_path') || '').trim() || null,
+      event_type: String(fd.get('event_type') || '').trim() || null,
+      date_label: String(fd.get('date_label') || '').trim() || null,
       starts_at: new Date(startsAt).toISOString(),
       doors_open_at: fd.get('doors_open_at') ? new Date(fd.get('doors_open_at')).toISOString() : null,
       sales_start_at: fd.get('sales_start_at') ? new Date(fd.get('sales_start_at')).toISOString() : null,
@@ -486,6 +492,283 @@ if (unverifiedTotp) {
       if (error) throw error;
     }
     closeDialog(); toast('Event saved.'); await renderEvents();
+  }
+
+
+  function eventMediaUrl(item) {
+    if (item?.external_url && /^https:\/\//i.test(item.external_url)) return item.external_url;
+    if (!item?.storage_path) return '';
+    return state.sb.storage.from('mj-event-media').getPublicUrl(item.storage_path).data?.publicUrl || '';
+  }
+
+  function mediaVisibilityLabel(item) {
+    return item.is_published ? '<span class="pill green">Published</span>' : '<span class="pill amber">Hidden</span>';
+  }
+
+  async function renderMediaLibrary() {
+    if (state.selectedEventId) return renderEventMediaManager(state.selectedEventId);
+    $('#page-content').innerHTML = '<div class="loading-panel"><span class="spinner"></span>Loading media library…</div>';
+    const [{ data: events, error: eventError }, { data: media, error: mediaError }] = await Promise.all([
+      state.sb.from('mj_events').select('id,title,slug,artist_name,starts_at,date_label,event_type,status').order('starts_at', { ascending: false }),
+      state.sb.from('mj_event_media').select('id,event_id,media_type,is_published,is_cover')
+    ]);
+    if (eventError) return showPageError(eventError, 'Could not load events.');
+    if (mediaError) return showPageError(mediaError, 'Could not load event media. Apply the Media Library database migration first.');
+    state.cache.mediaLibrary = media || [];
+    const cards = (events || []).map(event => {
+      const assets = state.cache.mediaLibrary.filter(item => item.event_id === event.id);
+      const cover = assets.find(item => item.is_cover && item.is_published) || assets.find(item => item.media_type === 'image' && item.is_published);
+      const coverUrl = eventMediaUrl(cover);
+      const published = assets.filter(item => item.is_published).length;
+      const preview = coverUrl
+        ? `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(event.title)}" loading="lazy">`
+        : '<div class="media-empty-cover">MJ EVENTS</div>';
+      return `<article class="media-event-card">
+        <div class="media-event-cover">${preview}<span class="pill ${event.status === 'completed' ? 'blue' : event.status === 'published' ? 'green' : 'amber'}">${escapeHtml(event.status)}</span></div>
+        <div class="media-event-copy"><div class="eyebrow">${escapeHtml(event.date_label || new Date(event.starts_at).getFullYear())} · ${escapeHtml(event.event_type || 'EVENT')}</div>
+          <h3>${escapeHtml(event.title)}</h3><p>${escapeHtml(event.artist_name || event.slug)}</p>
+          <div class="media-event-stats"><span>${assets.length} assets</span><span>${published} published</span></div>
+          <button class="btn btn-primary btn-small" data-manage-event-media="${event.id}">Manage event ↗</button>
+        </div>
+      </article>`;
+    }).join('');
+    $('#page-content').innerHTML = `
+      ${pageIntro('Media Library', 'Every event has its own gallery, cover image and visibility controls. Manage older and upcoming events from one place.', '<button class="btn btn-primary" data-new-event>+ Add event</button>')}
+      <div class="media-library-grid">${cards || '<div class="empty-panel">No events yet. Create an event to start its media library.</div>'}</div>`;
+  }
+
+  async function renderEventMediaManager(eventId) {
+    $('#page-content').innerHTML = '<div class="loading-panel"><span class="spinner"></span>Opening event workspace…</div>';
+    const [{ data: event, error: eventError }, { data: media, error: mediaError }] = await Promise.all([
+      state.sb.from('mj_events').select('*').eq('id', eventId).single(),
+      state.sb.from('mj_event_media').select('*').eq('event_id', eventId).order('sort_order', { ascending: true }).order('created_at', { ascending: true })
+    ]);
+    if (eventError) return showPageError(eventError, 'Could not load this event.');
+    if (mediaError) return showPageError(mediaError, 'Could not load this event gallery. Apply the Media Library database migration first.');
+    state.cache.activeMediaEvent = event;
+    state.cache.eventMedia = media || [];
+    const mediaCards = state.cache.eventMedia.map(item => {
+      const url = eventMediaUrl(item);
+      const preview = item.media_type === 'video'
+        ? `<video src="${escapeHtml(url)}" muted playsinline preload="metadata"></video>`
+        : `<img src="${escapeHtml(url)}" alt="${escapeHtml(item.alt_text || event.title)}" loading="lazy">`;
+      return `<article class="media-asset-card">
+        <div class="media-asset-preview">${preview}${item.is_cover ? '<span class="media-cover-flag">COVER IMAGE</span>' : ''}</div>
+        <div class="media-asset-info"><div class="media-asset-top"><span class="eyebrow">${escapeHtml(item.media_type.toUpperCase())}</span>${mediaVisibilityLabel(item)}</div>
+          <strong>${escapeHtml(item.caption || item.alt_text || 'Untitled media')}</strong>
+          <div class="media-asset-actions">
+            <button class="btn btn-ghost btn-small" data-edit-event-media="${item.id}">Edit</button>
+            ${item.media_type === 'image' ? `<button class="btn btn-ghost btn-small" data-set-event-cover="${item.id}" ${item.is_cover || !item.is_published ? 'disabled' : ''}>${item.is_cover ? 'Selected cover' : 'Set cover'}</button>` : ''}
+            <button class="btn btn-ghost btn-small" data-toggle-event-media="${item.id}">${item.is_published ? 'Hide' : 'Publish'}</button>
+            <button class="btn btn-danger btn-small" data-delete-event-media="${item.id}">Delete</button>
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+    const dateValue = localDateValue(event.starts_at);
+    $('#page-content').innerHTML = `
+      <div class="media-manager-back"><button class="btn btn-ghost btn-small" data-back-media>← All events / Media Library</button></div>
+      ${pageIntro(event.title, 'Event workspace · edit the story, manage the gallery and choose the public cover.', statusPill(event.status))}
+      <section class="panel media-details-panel">
+        <div class="panel-head"><div><h3>Event details</h3><p class="small">Changes here update the event detail page and archive card.</p></div><span class="eyebrow">01 / EVENT STORY</span></div>
+        <form id="event-details-form" class="panel-body" data-event-id="${event.id}">
+          <div class="form-grid">
+            <label class="field">Event title<input name="title" maxlength="180" required value="${escapeHtml(event.title)}"></label>
+            <label class="field">URL slug<input name="slug" maxlength="180" required pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${escapeHtml(event.slug)}"></label>
+            <label class="field">Artist / performers<input name="artist_name" maxlength="160" value="${escapeHtml(event.artist_name || '')}"></label>
+            <label class="field">Event type<input name="event_type" maxlength="80" value="${escapeHtml(event.event_type || '')}" placeholder="LIVE CONCERT"></label>
+            <label class="field">Venue<input name="venue_name" maxlength="180" value="${escapeHtml(event.venue_name || '')}"></label>
+            <label class="field">City / location<input name="city" maxlength="100" value="${escapeHtml(event.city || '')}"></label>
+            <label class="field">Event date & time<input name="starts_at" type="datetime-local" required value="${dateValue}"></label>
+            <label class="field">Public date label<input name="date_label" maxlength="80" value="${escapeHtml(event.date_label || '')}" placeholder="2021 or 14 November 2026"><small>Helpful for archive entries where only the year is known.</small></label>
+            <label class="field">Doors open<input name="doors_open_at" type="datetime-local" value="${localDateValue(event.doors_open_at)}"></label>
+            <label class="field">Event visibility<select name="status">${['draft','published','completed','cancelled'].map(value => `<option value="${value}" ${event.status === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
+            <label class="field full">Event description<textarea name="description" maxlength="5000">${escapeHtml(event.description || '')}</textarea></label>
+          </div>
+          <div class="media-save-row"><span class="small">Draft events stay off the public site. Completed events appear in Our Events.</span><button class="btn btn-primary" type="submit">Save event details</button></div>
+        </form>
+      </section>
+      <section class="panel media-upload-panel">
+        <div class="panel-head"><div><h3>Upload to this event</h3><p class="small">Images and MP4 / WebM videos · up to 50 MB per file.</p></div><span class="eyebrow">02 / MEDIA UPLOAD</span></div>
+        <form id="media-upload-form" class="panel-body" data-event-id="${event.id}">
+          <label class="media-upload-drop"><span class="media-upload-icon">＋</span><strong>Add photos or videos</strong><small>Choose multiple files. New uploads start as Hidden until you publish them.</small><input type="file" name="media_files" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm" multiple required></label>
+          <div class="media-save-row"><span class="small">Uploaded files are stored in the MJ Event Media bucket.</span><button class="btn btn-primary" type="submit">Upload selected files</button></div>
+        </form>
+      </section>
+      <section class="media-gallery-panel">
+        <div class="media-gallery-heading"><div><span class="eyebrow">03 / EVENT GALLERY</span><h3>Gallery assets <span>${state.cache.eventMedia.length}</span></h3></div><div class="media-gallery-counts"><span>${state.cache.eventMedia.filter(item => item.is_published).length} published</span><span>${state.cache.eventMedia.filter(item => !item.is_published).length} hidden</span></div></div>
+        <div class="media-assets-grid">${mediaCards || '<div class="empty-panel">No media uploaded for this event yet.</div>'}</div>
+      </section>`;
+  }
+
+  function openEventMediaManager(eventId) {
+    state.selectedEventId = eventId;
+    state.section = 'media';
+    $('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.section === 'media'));
+    renderCurrentSection();
+  }
+
+  function mediaEditorForm(item) {
+    return `<input type="hidden" name="id" value="${escapeHtml(item.id)}"><div class="form-grid">
+      <label class="field full">Caption<input name="caption" maxlength="240" value="${escapeHtml(item.caption || '')}"></label>
+      <label class="field full">Alt text<input name="alt_text" maxlength="240" value="${escapeHtml(item.alt_text || '')}"></label>
+      <label class="field">Display order<input name="sort_order" type="number" step="1" value="${escapeHtml(item.sort_order ?? 0)}"></label>
+      <label class="field">Visibility<select name="is_published"><option value="false" ${!item.is_published ? 'selected' : ''}>Hidden</option><option value="true" ${item.is_published ? 'selected' : ''}>Published</option></select></label>
+    </div>`;
+  }
+
+  function openEventMediaEditor(mediaId) {
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === mediaId);
+    if (!item) return;
+    openDialog('Edit media asset', 'MEDIA LIBRARY / ASSET DETAILS', mediaEditorForm(item), saveEventMedia);
+  }
+
+  async function saveEventMedia(form) {
+    const fd = new FormData(form);
+    const id = String(fd.get('id') || '');
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === id);
+    const isPublished = fd.get('is_published') === 'true';
+    if (item?.is_cover && !isPublished) {
+      const { error: coverError } = await state.sb.from('mj_event_media').update({ is_cover: false, updated_at: new Date().toISOString() }).eq('id', id);
+      if (coverError) throw coverError;
+    }
+    const { error } = await state.sb.from('mj_event_media').update({
+      caption: String(fd.get('caption') || '').trim() || null,
+      alt_text: String(fd.get('alt_text') || '').trim(),
+      sort_order: Number(fd.get('sort_order') || 0),
+      is_published: isPublished,
+      updated_at: new Date().toISOString()
+    }).eq('id', id);
+    if (error) throw error;
+    closeDialog(); toast('Media details updated.'); await renderEventMediaManager(state.selectedEventId);
+  }
+
+  async function uploadEventMedia(form) {
+    const eventId = form.dataset.eventId;
+    const input = form.querySelector('input[type="file"]');
+    const files = [...(input?.files || [])];
+    if (!files.length) throw new Error('Choose at least one photo or video.');
+    const allowed = new Set(['image/jpeg','image/png','image/webp','image/avif','image/gif','video/mp4','video/webm']);
+    for (const file of files) {
+      if (!allowed.has(file.type)) throw new Error(`Unsupported file type: ${file.name}`);
+      if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name} is larger than 50 MB.`);
+    }
+    const submit = form.querySelector('button[type="submit"]');
+    setBusy(submit, true, 'Uploading…');
+    let uploaded = 0;
+    try {
+      for (const file of files) {
+        const extension = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const storagePath = `${eventId}/${crypto.randomUUID()}.${extension}`;
+        const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        const { error: uploadError } = await state.sb.storage.from('mj-event-media').upload(storagePath, file, {
+          cacheControl: '31536000', upsert: false, contentType: file.type
+        });
+        if (uploadError) throw uploadError;
+        const { error: insertError } = await state.sb.from('mj_event_media').insert({
+          event_id: eventId, media_type: mediaType, storage_path: storagePath,
+          alt_text: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+          is_published: false, is_cover: false, sort_order: state.cache.eventMedia?.length + uploaded || uploaded,
+          created_by: state.user.id
+        });
+        if (insertError) {
+          await state.sb.storage.from('mj-event-media').remove([storagePath]);
+          throw insertError;
+        }
+        uploaded++;
+      }
+    } finally {
+      setBusy(submit, false);
+    }
+    toast(`${uploaded} media file${uploaded === 1 ? '' : 's'} uploaded as Hidden.`);
+    form.reset();
+    await renderEventMediaManager(eventId);
+  }
+
+  async function toggleEventMedia(mediaId) {
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === mediaId);
+    if (!item) return;
+    const next = !item.is_published;
+    if (!next && item.is_cover) {
+      const { error: coverError } = await state.sb.from('mj_event_media').update({ is_cover: false, updated_at: new Date().toISOString() }).eq('id', mediaId);
+      if (coverError) throw coverError;
+    }
+    const { error } = await state.sb.from('mj_event_media').update({ is_published: next, updated_at: new Date().toISOString() }).eq('id', mediaId);
+    if (error) throw error;
+    toast(next ? 'Media published on the website.' : 'Media hidden from the website.');
+    await renderEventMediaManager(state.selectedEventId);
+  }
+
+  async function setEventCover(mediaId) {
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === mediaId);
+    if (!item || item.media_type !== 'image' || !item.is_published) throw new Error('Publish an image before selecting it as the cover.');
+    const now = new Date().toISOString();
+    const { error: clearError } = await state.sb.from('mj_event_media').update({ is_cover: false, updated_at: now }).eq('event_id', item.event_id);
+    if (clearError) throw clearError;
+    const { error } = await state.sb.from('mj_event_media').update({ is_cover: true, updated_at: now }).eq('id', mediaId);
+    if (error) throw error;
+    toast('Event cover image updated.');
+    await renderEventMediaManager(state.selectedEventId);
+  }
+
+  async function deleteEventMedia(mediaId) {
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === mediaId);
+    if (!item) return;
+    if (!window.confirm('Delete this media item from the event gallery? This cannot be undone.')) return;
+    if (item.storage_path) {
+      const { error: storageError } = await state.sb.storage.from('mj-event-media').remove([item.storage_path]);
+      if (storageError) throw storageError;
+    }
+    const { error } = await state.sb.from('mj_event_media').delete().eq('id', mediaId);
+    if (error) throw error;
+    toast('Media item deleted.');
+    await renderEventMediaManager(state.selectedEventId);
+  }
+
+  async function handleMediaFormSubmit(event) {
+    if (event.target.id === 'event-details-form') {
+      event.preventDefault();
+      const form = event.target;
+      const fd = new FormData(form);
+      const id = form.dataset.eventId;
+      const title = String(fd.get('title') || '').trim();
+      const slug = String(fd.get('slug') || '').trim();
+      if (!title || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return toast('Enter an event title and a valid URL slug.', 'error');
+      const startsAt = fd.get('starts_at');
+      if (!startsAt) return toast('Event date is required.', 'error');
+      const button = form.querySelector('button[type="submit"]');
+      setBusy(button, true, 'Saving…');
+      try {
+        const payload = {
+          title, slug,
+          artist_name: String(fd.get('artist_name') || '').trim() || null,
+          event_type: String(fd.get('event_type') || '').trim() || null,
+          venue_name: String(fd.get('venue_name') || '').trim() || null,
+          city: String(fd.get('city') || '').trim() || null,
+          starts_at: new Date(startsAt).toISOString(),
+          doors_open_at: fd.get('doors_open_at') ? new Date(fd.get('doors_open_at')).toISOString() : null,
+          date_label: String(fd.get('date_label') || '').trim() || null,
+          status: String(fd.get('status') || 'draft'),
+          description: String(fd.get('description') || '').trim() || null,
+          timezone: 'Africa/Cairo',
+          updated_at: new Date().toISOString()
+        };
+        const { error } = await state.sb.from('mj_events').update(payload).eq('id', id);
+        if (error) throw error;
+        toast('Event details saved.');
+        await renderEventMediaManager(id);
+      } catch (error) {
+        toast(error.message || 'Could not save event details.', 'error');
+      } finally {
+        setBusy(button, false);
+      }
+      return;
+    }
+    if (event.target.id === 'media-upload-form') {
+      event.preventDefault();
+      try { await uploadEventMedia(event.target); }
+      catch (error) { console.error(error); toast(error.message || 'Upload failed.', 'error'); }
+    }
   }
 
   async function renderTicketCategories() {
@@ -1060,6 +1343,7 @@ if (unverifiedTotp) {
     const renderers = {
       overview: renderOverview,
       events: renderEvents,
+      media: renderMediaLibrary,
       'categories-mj': renderTicketCategories,
       bookings: renderBookings,
       payments: renderPayments,
@@ -1121,6 +1405,12 @@ if (unverifiedTotp) {
       if (target.hasAttribute('data-close-dialog')) return closeDialog();
       if (target.hasAttribute('data-new-event')) return openEventEditor();
       if (target.dataset.editEvent) return openEventEditor(target.dataset.editEvent);
+      if (target.dataset.manageEventMedia) return openEventMediaManager(target.dataset.manageEventMedia);
+      if (target.hasAttribute('data-back-media')) { state.selectedEventId = null; return renderMediaLibrary(); }
+      if (target.dataset.editEventMedia) return openEventMediaEditor(target.dataset.editEventMedia);
+      if (target.dataset.toggleEventMedia) return toggleEventMedia(target.dataset.toggleEventMedia);
+      if (target.dataset.setEventCover) return setEventCover(target.dataset.setEventCover);
+      if (target.dataset.deleteEventMedia) return deleteEventMedia(target.dataset.deleteEventMedia);
       if (target.dataset.eventCategories) { await renderTicketCategories(); return; }
       if (target.hasAttribute('data-new-category')) return openCategoryEditor();
       if (target.dataset.editCategory) return openCategoryEditor(target.dataset.editCategory);
@@ -1190,6 +1480,7 @@ if (unverifiedTotp) {
     document.addEventListener('input', event => { if (event.target.matches('[data-table-search]')) applyTableSearch(event.target); });
     $('#editor-form').addEventListener('submit', handleEditorSubmit);
     document.addEventListener('submit', handleCheckinSubmit);
+    document.addEventListener('submit', handleMediaFormSubmit);
     try { await restoreSession(); } catch (error) { console.warn(error); authError(error.message || 'Could not restore admin session. Sign in again.'); }
   }
 
