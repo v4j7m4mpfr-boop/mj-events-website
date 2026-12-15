@@ -565,8 +565,8 @@
         <div class="event-hero-bg" style="background-image:${background}"></div>
         <div class="event-hero-overlay"></div>
         <div class="event-hero-content">
-          <a class="back-link" href="/#upcoming">← BACK TO UPCOMING EVENTS</a>
-          <p class="section-kicker">UPCOMING / MJ EVENTS</p>
+          <a class="back-link" href="/#work">← BACK TO OUR EVENTS</a>
+          <p class="section-kicker">${event.status === "completed" ? "EVENT ARCHIVE / MJ EVENTS" : "UPCOMING / MJ EVENTS"}</p>
           <h1>${escapeHtml(title)}</h1>
           <p class="event-subtitle">${escapeHtml(event.title)}</p>
         </div>
