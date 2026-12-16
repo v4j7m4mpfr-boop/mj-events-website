@@ -1588,19 +1588,19 @@ if (unverifiedTotp) {
       if (target.hasAttribute('data-back-media')) { state.selectedEventId = null; state.selectedMediaIds.clear(); return renderMediaLibrary(); }
       if (target.hasAttribute('data-select-all-event-media')) return toggleAllEventMediaSelection();
       if (target.hasAttribute('data-clear-event-media-selection')) return clearEventMediaSelection();
-      if (target.hasAttribute('data-publish-selected-event-media')) return updateSelectedEventMedia(true);
-      if (target.hasAttribute('data-hide-selected-event-media')) return updateSelectedEventMedia(false);
+      if (target.hasAttribute('data-publish-selected-event-media')) return await updateSelectedEventMedia(true);
+      if (target.hasAttribute('data-hide-selected-event-media')) return await updateSelectedEventMedia(false);
       if (target.dataset.editEventMedia) return openEventMediaEditor(target.dataset.editEventMedia);
       if (target.dataset.toggleEventMedia) return toggleEventMedia(target.dataset.toggleEventMedia);
       if (target.dataset.setEventCover) return setEventCover(target.dataset.setEventCover);
       if (target.dataset.deleteEventMedia) return deleteEventMedia(target.dataset.deleteEventMedia);
-      if (target.hasAttribute('data-publish-all-event-media')) return publishAllHiddenEventMedia();
+      if (target.hasAttribute('data-publish-all-event-media')) return await publishAllHiddenEventMedia();
       if (target.dataset.eventCategories) { await renderTicketCategories(); return; }
       if (target.hasAttribute('data-new-category')) return openCategoryEditor();
       if (target.dataset.editCategory) return openCategoryEditor(target.dataset.editCategory);
       if (target.dataset.bookingDetail) return showBookingDetail(target.dataset.bookingDetail);
-      if (target.dataset.deleteExpiredBooking) return deleteExpiredBookings([target.dataset.deleteExpiredBooking], target);
-      if (target.hasAttribute('data-delete-expired-bookings')) return deleteExpiredBookings(null, target);
+      if (target.dataset.deleteExpiredBooking) return await deleteExpiredBookings([target.dataset.deleteExpiredBooking], target);
+      if (target.hasAttribute('data-delete-expired-bookings')) return await deleteExpiredBookings(null, target);
       if (target.dataset.issueTestTickets) return issueTestTickets(target.dataset.issueTestTickets);
       if (target.dataset.proof) return viewProof(target.dataset.proof);
       if (target.dataset.ticketQr) return showTicketQr(target.dataset.ticketQr);
