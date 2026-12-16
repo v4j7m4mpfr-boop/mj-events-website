@@ -775,7 +775,7 @@ if (unverifiedTotp) {
     const items = state.cache.eventMedia || [];
     const allSelected = items.length > 0 && state.selectedMediaIds.size === items.length;
     state.selectedMediaIds = allSelected ? new Set() : new Set(items.map(item => item.id));
-    $('[data-select-event-media]').forEach(input => {
+    $$('[data-select-event-media]').forEach(input => {
       input.checked = state.selectedMediaIds.has(input.dataset.selectEventMedia);
       input.closest('.media-asset-card')?.classList.toggle('is-selected', input.checked);
     });
@@ -784,7 +784,7 @@ if (unverifiedTotp) {
 
   function clearEventMediaSelection() {
     state.selectedMediaIds.clear();
-    $('[data-select-event-media]').forEach(input => {
+    $$('[data-select-event-media]').forEach(input => {
       input.checked = false;
       input.closest('.media-asset-card')?.classList.remove('is-selected');
     });
