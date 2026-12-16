@@ -601,7 +601,12 @@ if (unverifiedTotp) {
         <div class="panel-head"><div><h3>Upload to this event</h3><p class="small">Images and MP4 / WebM videos · up to 50 MB per file.</p></div><span class="eyebrow">02 / MEDIA UPLOAD</span></div>
         <form id="media-upload-form" class="panel-body" data-event-id="${event.id}">
           <label class="media-upload-drop"><span class="media-upload-icon">＋</span><strong>Add photos or videos</strong><small>Choose multiple files. Uploads to public events appear on the website automatically. Draft event media stays hidden.</small><input type="file" name="media_files" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif,video/mp4,video/webm" multiple required></label>
-          <div class="media-save-row"><span class="small">Uploaded files are stored in the MJ Event Media bucket.</span><button class="btn btn-primary" type="submit">Upload selected files</button></div>
+          <div class="media-save-row"><span class="small">Uploads run one file at a time and can resume after network interruptions. Keep this tab open until the batch finishes.</span><button class="btn btn-primary" type="submit">Upload selected files</button></div>
+          <div id="media-upload-progress" class="media-upload-progress hidden" aria-live="polite">
+            <div class="media-upload-progress-head"><strong id="media-upload-progress-title">Preparing uploads…</strong><span id="media-upload-progress-count">0/0</span></div>
+            <div class="media-upload-progress-track"><span id="media-upload-progress-bar"></span></div>
+            <p id="media-upload-progress-note" class="small">Waiting to start.</p>
+          </div>
         </form>
       </section>
       <section class="media-gallery-panel">
@@ -680,6 +685,86 @@ if (unverifiedTotp) {
     return file;
   }
 
+  async function stableEventMediaPath(eventId, originalFile, convertedFile) {
+    const identity = [
+      eventId, originalFile.name, originalFile.size,
+      originalFile.lastModified, originalFile.type || ''
+    ].join('|');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+    const fingerprint = [...new Uint8Array(digest)]
+      .map(byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    const extension = (convertedFile.name.split('.').pop() || 'bin')
+      .toLowerCase().replace(/[^a-z0-9]/g, '');
+    return `${eventId}/${fingerprint}.${extension}`;
+  }
+
+  async function uploadEventMediaTus(file, storagePath, onProgress) {
+    if (!window.tus?.Upload) {
+      throw new Error('Resumable uploader did not load. Refresh the Admin and try again.');
+    }
+    const { data: sessionData, error: sessionError } = await state.sb.auth.getSession();
+    if (sessionError) throw sessionError;
+    const accessToken = sessionData.session?.access_token;
+    if (!accessToken) throw new Error('Admin session expired. Sign in again before uploading.');
+
+    const projectRef = new URL(CFG.SUPABASE_URL).hostname.split('.')[0];
+    const endpoint = `https://${projectRef}.storage.supabase.co/storage/v1/upload/resumable`;
+
+    return new Promise((resolve, reject) => {
+      const upload = new window.tus.Upload(file, {
+        endpoint,
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          apikey: CFG.SUPABASE_ANON_KEY,
+          'x-upsert': 'true'
+        },
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        storeFingerprintForResuming: true,
+        chunkSize: 6 * 1024 * 1024,
+        metadata: {
+          bucketName: 'mj-event-media',
+          objectName: storagePath,
+          contentType: file.type,
+          cacheControl: '31536000'
+        },
+        onError(error) {
+          reject(error);
+        },
+        onProgress(bytesUploaded, bytesTotal) {
+          onProgress?.(bytesUploaded, bytesTotal);
+        },
+        onSuccess() {
+          resolve();
+        }
+      });
+
+      upload.findPreviousUploads()
+        .then(previousUploads => {
+          if (previousUploads.length) {
+            upload.resumeFromPreviousUpload(previousUploads[0]);
+          }
+          upload.start();
+        })
+        .catch(reject);
+    });
+  }
+
+  function updateMediaUploadProgress(index, total, fileName, percent, detail = '') {
+    const panel = $('#media-upload-progress');
+    if (!panel) return;
+    panel.classList.remove('hidden');
+    const title = $('#media-upload-progress-title');
+    const count = $('#media-upload-progress-count');
+    const bar = $('#media-upload-progress-bar');
+    const note = $('#media-upload-progress-note');
+    if (title) title.textContent = fileName;
+    if (count) count.textContent = `${index}/${total}`;
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+    if (note) note.textContent = detail;
+  }
+
   async function uploadEventMedia(form) {
     const eventId = form.dataset.eventId;
     const input = form.querySelector('input[type="file"]');
@@ -691,27 +776,61 @@ if (unverifiedTotp) {
     const publishOnUpload = ['published', 'completed'].includes(event.status);
     let hasCover = (state.cache.eventMedia || []).some(item => item.is_cover);
     let uploaded = 0;
+    let skipped = 0;
     const failures = [];
-    setBusy(submit, true, 'Uploading…');
+    setBusy(submit, true, 'Preparing uploads…');
+    updateMediaUploadProgress(0, files.length, 'Preparing selected files…', 0,
+      `${files.length} file(s) queued. Keep this tab open until the upload finishes.`);
+
     try {
-      for (const originalFile of files) {
-        let storagePath = '';
+      for (let index = 0; index < files.length; index++) {
+        const originalFile = files[index];
         try {
-          if (originalFile.size > 50 * 1024 * 1024) throw new Error('File is larger than 50 MB.');
+          updateMediaUploadProgress(index, files.length, `Preparing: ${originalFile.name}`,
+            (index / files.length) * 100,
+            `File ${index + 1} of ${files.length} · ${(originalFile.size / 1024 / 1024).toFixed(1)} MB`);
+
+          if (originalFile.size > 50 * 1024 * 1024) {
+            throw new Error('File is larger than the 50 MB limit.');
+          }
+
           const file = await prepareEventUpload(originalFile);
-          if (!allowed.has(file.type)) throw new Error('Unsupported format. Use JPG, PNG, WebP, GIF, MP4 or WebM.');
-          if (file.size > 50 * 1024 * 1024) throw new Error('Converted file is larger than 50 MB.');
-          const extension = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
-          storagePath = `${eventId}/${crypto.randomUUID()}.${extension}`;
+          if (!allowed.has(file.type)) {
+            throw new Error('Unsupported format. Use JPG, PNG, WebP, GIF, MP4 or WebM.');
+          }
+          if (file.size > 50 * 1024 * 1024) {
+            throw new Error('Converted file is larger than the 50 MB limit.');
+          }
+
+          const storagePath = await stableEventMediaPath(eventId, originalFile, file);
+          const altText = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+          const alreadyAdded = (state.cache.eventMedia || []).some(item =>
+            item.storage_path === storagePath || item.alt_text === altText
+          );
+          if (alreadyAdded) {
+            skipped++;
+            updateMediaUploadProgress(index + 1, files.length, `Already added: ${originalFile.name}`,
+              ((index + 1) / files.length) * 100, 'Skipped — this file is already in this event gallery.');
+            continue;
+          }
+
           const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
-          const { error: uploadError } = await state.sb.storage.from('mj-event-media').upload(storagePath, file, {
-            cacheControl: '31536000', upsert: false, contentType: file.type
+          updateMediaUploadProgress(index, files.length, `Uploading: ${originalFile.name}`,
+            (index / files.length) * 100, 'Starting secure resumable upload…');
+
+          await uploadEventMediaTus(file, storagePath, (bytesUploaded, bytesTotal) => {
+            const filePercent = bytesTotal ? (bytesUploaded / bytesTotal) * 100 : 0;
+            const overallPercent = ((index + filePercent / 100) / files.length) * 100;
+            updateMediaUploadProgress(index + 1, files.length, `Uploading: ${originalFile.name}`,
+              overallPercent,
+              `${filePercent.toFixed(0)}% · ${(bytesUploaded / 1024 / 1024).toFixed(1)} / ${(bytesTotal / 1024 / 1024).toFixed(1)} MB`);
+            if (submit) submit.textContent = `Uploading ${index + 1}/${files.length}…`;
           });
-          if (uploadError) throw uploadError;
+
           const isCover = publishOnUpload && !hasCover && mediaType === 'image';
           const { error: insertError } = await state.sb.from('mj_event_media').insert({
             event_id: eventId, media_type: mediaType, storage_path: storagePath,
-            alt_text: file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '),
+            alt_text: altText,
             is_published: publishOnUpload, is_cover: isCover,
             sort_order: (state.cache.eventMedia?.length || 0) + uploaded,
             created_by: state.user.id
@@ -720,31 +839,40 @@ if (unverifiedTotp) {
             await state.sb.storage.from('mj-event-media').remove([storagePath]);
             throw insertError;
           }
+
           uploaded++;
           if (isCover) hasCover = true;
+          state.cache.eventMedia = state.cache.eventMedia || [];
+          state.cache.eventMedia.push({
+            event_id: eventId, media_type: mediaType, storage_path: storagePath,
+            alt_text: altText, is_published: publishOnUpload, is_cover: isCover
+          });
+          updateMediaUploadProgress(index + 1, files.length, `Uploaded: ${originalFile.name}`,
+            ((index + 1) / files.length) * 100, 'Saved to the event gallery.');
         } catch (error) {
-          if (storagePath) {
-            try { await state.sb.storage.from('mj-event-media').remove([storagePath]); } catch (_) {}
-          }
-          failures.push(`${originalFile.name}: ${error.message || 'Upload failed'}`);
+          const message = error?.message || 'Upload failed.';
+          failures.push(`${originalFile.name}: ${message}`);
+          updateMediaUploadProgress(index + 1, files.length, `Failed: ${originalFile.name}`,
+            ((index + 1) / files.length) * 100, message);
         }
       }
     } finally {
       setBusy(submit, false);
     }
+
     form.reset();
-    if (uploaded) {
-      toast(publishOnUpload
-        ? `${uploaded} file${uploaded === 1 ? '' : 's'} uploaded and published on the website.`
-        : `${uploaded} file${uploaded === 1 ? '' : 's'} uploaded. This event is still a draft, so its gallery remains private.`);
+    if (uploaded || skipped) {
+      toast(`${uploaded} uploaded · ${skipped} already in gallery${publishOnUpload ? ' · published' : ''}.`);
     }
     if (failures.length) {
-      toast(`${failures.length} file${failures.length === 1 ? '' : 's'} could not be uploaded: ${failures.slice(0, 2).join(' · ')}`, 'error');
+      toast(`${failures.length} file(s) failed: ${failures.slice(0, 2).join(' · ')}`, 'error');
     }
-    if (!uploaded && !failures.length) throw new Error('No files were uploaded.');
+    if (!uploaded && !skipped && !failures.length) throw new Error('No files were uploaded.');
+
+    updateMediaUploadProgress(files.length, files.length, 'Upload batch finished', 100,
+      `Finished: ${uploaded} uploaded, ${skipped} already present, ${failures.length} failed out of ${files.length}.`);
     await renderEventMediaManager(eventId);
   }
-
   function updateMediaSelectionUI() {
     const selectedCount = state.selectedMediaIds.size;
     const count = $('#media-selected-count');
