@@ -617,7 +617,7 @@ if (unverifiedTotp) {
             ${state.cache.eventMedia.length ? `<div class="media-bulk-actions">
               <span id="media-selected-count" class="media-selection-count">0 selected</span>
               <button class="btn btn-ghost btn-small" data-select-all-event-media>Select all</button>
-              <button class="btn btn-ghost btn-small" data-clear-event-media-selection>Clear</button>
+              <button class="btn btn-danger btn-small" data-delete-selected-event-media disabled>Delete selected</button>
               <button class="btn btn-primary btn-small" data-publish-selected-event-media disabled>Publish selected</button>
               <button class="btn btn-ghost btn-small" data-hide-selected-event-media disabled>Hide selected</button>
               ${state.cache.eventMedia.some(item => !item.is_published) && ['published','completed'].includes(event.status) ? '<button class="btn btn-primary btn-small" data-publish-all-event-media>Publish all hidden</button>' : ''}
@@ -965,8 +965,10 @@ if (unverifiedTotp) {
     const canPublish = ['published', 'completed'].includes(state.cache.activeMediaEvent?.status);
     const publishButton = $('[data-publish-selected-event-media]');
     const hideButton = $('[data-hide-selected-event-media]');
+    const deleteButton = $('[data-delete-selected-event-media]');
     if (publishButton) publishButton.disabled = selectedCount === 0 || !canPublish;
     if (hideButton) hideButton.disabled = selectedCount === 0;
+    if (deleteButton) deleteButton.disabled = selectedCount === 0;
     const selectAllButton = $('[data-select-all-event-media]');
     if (selectAllButton) {
       const total = (state.cache.eventMedia || []).length;
@@ -997,11 +999,34 @@ if (unverifiedTotp) {
 
   function clearEventMediaSelection() {
     state.selectedMediaIds.clear();
-    $$('[data-select-event-media]').forEach(input => {
+    $('[data-select-event-media]').forEach(input => {
       input.checked = false;
       input.closest('.media-asset-card')?.classList.remove('is-selected');
     });
     updateMediaSelectionUI();
+  }
+
+  async function deleteSelectedEventMedia(button) {
+    const event = state.cache.activeMediaEvent || {};
+    const mediaIds = [...state.selectedMediaIds];
+    if (!mediaIds.length) return;
+    const items = (state.cache.eventMedia || []).filter(item => mediaIds.includes(item.id));
+    if (!window.confirm(`Permanently delete ${items.length} selected media item(s) from this event? Their files will also be removed. This cannot be undone.`)) return;
+    setBusy(button, true, 'Deleting…');
+    try {
+      const storagePaths = items.map(item => item.storage_path).filter(Boolean);
+      if (storagePaths.length) {
+        const { error: storageError } = await state.sb.storage.from('mj-event-media').remove(storagePaths);
+        if (storageError) throw storageError;
+      }
+      const { error } = await state.sb.from('mj_event_media').delete().eq('event_id', event.id).in('id', mediaIds);
+      if (error) throw error;
+      state.selectedMediaIds.clear();
+      toast(`${items.length} selected media item(s) deleted.`);
+      await renderEventMediaManager(event.id);
+    } finally {
+      setBusy(button, false);
+    }
   }
 
   async function updateSelectedEventMedia(publish) {
@@ -1814,7 +1839,7 @@ if (unverifiedTotp) {
       if (target.dataset.manageEventMedia) return openEventMediaManager(target.dataset.manageEventMedia);
       if (target.hasAttribute('data-back-media')) { state.selectedEventId = null; state.selectedMediaIds.clear(); return renderMediaLibrary(); }
       if (target.hasAttribute('data-select-all-event-media')) return toggleAllEventMediaSelection();
-      if (target.hasAttribute('data-clear-event-media-selection')) return clearEventMediaSelection();
+      if (target.hasAttribute('data-delete-selected-event-media')) return await deleteSelectedEventMedia(target);
       if (target.hasAttribute('data-publish-selected-event-media')) return await updateSelectedEventMedia(true);
       if (target.hasAttribute('data-hide-selected-event-media')) return await updateSelectedEventMedia(false);
       if (target.dataset.editEventMedia) return openEventMediaEditor(target.dataset.editEventMedia);
