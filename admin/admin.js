@@ -990,9 +990,10 @@ if (unverifiedTotp) {
     const eventMap = Object.fromEntries((events || []).map(e => [e.id, e.title]));
     state.cache.bookings = bookings || [];
     state.cache.events = events || [];
-    const rows = state.cache.bookings.map(b => `<tr><td><strong class="code-cell">${escapeHtml(b.booking_code)}</strong></td><td><strong>${escapeHtml(b.customer_name)}</strong><div class="muted small">${escapeHtml(b.customer_phone)}</div></td><td>${escapeHtml(eventMap[b.event_id] || '—')}</td><td>${money(b.total_amount)}</td><td>${statusPill(b.status)}</td><td>${dateTime(b.expires_at)}</td><td>${dateTime(b.created_at)}</td><td><div class="row-actions"><button class="btn btn-ghost btn-small" data-booking-detail="${b.id}">Details</button>${b.status === 'expired' ? `<button class="btn btn-danger btn-small" data-delete-expired-booking="${b.id}">Delete</button>` : ''}</div></td></tr>`).join('');
+    const rows = state.cache.bookings.map(b => `<tr data-booking-status="${escapeHtml(b.status)}"><td><strong class="code-cell">${escapeHtml(b.booking_code)}</strong></td><td><strong>${escapeHtml(b.customer_name)}</strong><div class="muted small">${escapeHtml(b.customer_phone)}</div></td><td>${escapeHtml(eventMap[b.event_id] || '—')}</td><td>${money(b.total_amount)}</td><td>${statusPill(b.status)}</td><td>${dateTime(b.expires_at)}</td><td>${dateTime(b.created_at)}</td><td><div class="row-actions"><button class="btn btn-ghost btn-small" data-booking-detail="${b.id}">Details</button>${b.status === 'expired' ? `<button class="btn btn-danger btn-small" data-delete-expired-booking="${b.id}">Delete</button>` : ''}</div></td></tr>`).join('');
     const deleteAction = `<button class="btn btn-danger" data-delete-expired-bookings ${expiredCount ? '' : 'disabled'}>Delete expired (${expiredCount || 0})</button>`;
-    $('#page-content').innerHTML = `${pageIntro('Bookings', 'Review reservations and clean up expired records. Bookings linked to payments or issued tickets are protected.', deleteAction)}${tablePanel(searchToolbar('Search code, customer or phone…'), ['Booking','Customer','Event','Total','Status','Expires','Created','Actions'], rows, 'No bookings have been created yet.')}`;
+    const statusFilter = `<select class="filter-select" data-booking-status-filter aria-label="Filter bookings by status"><option value="all">All statuses</option><option value="pending_payment">Pending payment</option><option value="payment_submitted">Payment submitted</option><option value="confirmed">Confirmed</option><option value="rejected">Rejected</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option></select>`;
+    $('#page-content').innerHTML = `${pageIntro('Bookings', 'Review reservations and clean up expired records. Bookings linked to payments or issued tickets are protected.', deleteAction)}${tablePanel(searchToolbar('Search code, customer or phone…', statusFilter), ['Booking','Customer','Event','Total','Status','Expires','Created','Actions'], rows, 'No bookings have been created yet.')}`;
   }
 
   async function deleteExpiredBookings(bookingIds = null, button = null) {
@@ -1544,7 +1545,20 @@ if (unverifiedTotp) {
     const value = input.value.toLowerCase().trim();
     const table = input.closest('.table-panel')?.querySelector('tbody');
     if (!table) return;
-    $$('tr', table).forEach(row => row.classList.toggle('hidden', value && !row.textContent.toLowerCase().includes(value)));
+    $('tr', table).forEach(row => row.classList.toggle('hidden', value && !row.textContent.toLowerCase().includes(value)));
+  }
+
+  function applyBookingsFilters() {
+    const panel = $('[data-booking-status-filter]')?.closest('.table-panel');
+    const table = panel?.querySelector('tbody');
+    if (!table) return;
+    const search = $('[data-table-search]', panel)?.value.toLowerCase().trim() || '';
+    const status = $('[data-booking-status-filter]', panel)?.value || 'all';
+    $('tr', table).forEach(row => {
+      const matchesSearch = !search || row.textContent.toLowerCase().includes(search);
+      const matchesStatus = status === 'all' || row.dataset.bookingStatus === status;
+      row.classList.toggle('hidden', !(matchesSearch && matchesStatus));
+    });
   }
 
   function openEventEditor(id = '') {
@@ -1663,8 +1677,16 @@ if (unverifiedTotp) {
     $('#signout-btn').addEventListener('click', () => signOut().catch(error => toast(error.message, 'error')));
     $('#refresh-btn').addEventListener('click', () => renderCurrentSection().catch(error => showPageError(error, 'Refresh failed.')));
     document.addEventListener('click', handleClick);
-    document.addEventListener('input', event => { if (event.target.matches('[data-table-search]')) applyTableSearch(event.target); });
-    document.addEventListener('change', handleMediaSelectionChange);
+    document.addEventListener('input', event => {
+      if (event.target.matches('[data-table-search]')) {
+        if (event.target.closest('.table-panel')?.querySelector('[data-booking-status-filter]')) applyBookingsFilters();
+        else applyTableSearch(event.target);
+      }
+    });
+    document.addEventListener('change', event => {
+      handleMediaSelectionChange(event);
+      if (event.target.matches('[data-booking-status-filter]')) applyBookingsFilters();
+    });
     $('#editor-form').addEventListener('submit', handleEditorSubmit);
     document.addEventListener('submit', handleCheckinSubmit);
     document.addEventListener('submit', handleMediaFormSubmit);
