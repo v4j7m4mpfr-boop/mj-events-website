@@ -835,9 +835,14 @@ if (unverifiedTotp) {
       `${files.length} file(s) queued. Keep this tab open until the upload finishes.`);
 
     try {
-      for (let index = 0; index < files.length; index++) {
-        const originalFile = files[index];
-        try {
+      // Upload up to four files concurrently instead of waiting for each file to finish.
+      let nextUploadIndex = 0;
+      const uploadWorker = async () => {
+        while (true) {
+          const index = nextUploadIndex++;
+          if (index >= files.length) return;
+          const originalFile = files[index];
+          try {
           updateMediaUploadProgress(index, files.length, `Preparing: ${originalFile.name}`,
             (index / files.length) * 100,
             `File ${index + 1} of ${files.length} · ${(originalFile.size / 1024 / 1024).toFixed(1)} MB`);
@@ -939,8 +944,10 @@ if (unverifiedTotp) {
           failures.push(`${originalFile.name}: ${message}`);
           updateMediaUploadProgress(index + 1, files.length, `Failed: ${originalFile.name}`,
             ((index + 1) / files.length) * 100, message);
+          }
         }
-      }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, files.length) }, () => uploadWorker()));
     } finally {
       setBusy(submit, false);
     }
