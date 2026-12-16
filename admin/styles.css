@@ -60,3 +60,13 @@
  .media-gallery-counts{flex-wrap:wrap}
  .media-bulk-actions{justify-content:flex-start}
 }
+
+
+/* Resumable event-media upload progress */
+.media-upload-progress{margin-top:15px;padding:14px 15px;border:1px solid #ead9de;border-radius:11px;background:#fffafb}
+.media-upload-progress-head{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#39333a;font-size:11px}
+.media-upload-progress-head strong{overflow-wrap:anywhere}
+.media-upload-progress-head span{flex:none;color:#955268;font-size:10px;font-weight:700}
+.media-upload-progress-track{height:7px;margin-top:10px;border-radius:30px;background:#f0e8eb;overflow:hidden}
+.media-upload-progress-track span{display:block;width:0;height:100%;border-radius:30px;background:linear-gradient(90deg,#9c4059,#d58a9c);transition:width .18s ease}
+.media-upload-progress p{margin:8px 0 0;color:#85808a;font-size:10px}
