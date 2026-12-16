@@ -698,7 +698,7 @@ if (unverifiedTotp) {
     return `${eventId}/${fingerprint}.${extension}`;
   }
 
-  async function uploadEventMediaTus(file, storagePath, onProgress) {
+  async function uploadEventMediaTus(file, storagePath, onProgress, onChunkComplete, onConfirmed) {
     if (!window.tus?.Upload) {
       throw new Error('Resumable uploader did not load. Refresh the Admin and try again.');
     }
@@ -711,7 +711,22 @@ if (unverifiedTotp) {
     const endpoint = `https://${projectRef}.storage.supabase.co/storage/v1/upload/resumable`;
 
     return new Promise((resolve, reject) => {
-      const upload = new window.tus.Upload(file, {
+      let settled = false;
+      let upload;
+      const confirmTimer = setTimeout(() => {
+        try { upload?.abort(false).catch(() => {}); } catch (_) {}
+        const error = new Error('Storage did not confirm this file within 90 seconds. The file bytes may have been sent, but the server did not confirm the upload.');
+        error.name = 'MediaUploadTimeoutError';
+        finish(reject, error);
+      }, 90000);
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(confirmTimer);
+        callback(value);
+      };
+
+      upload = new window.tus.Upload(file, {
         endpoint,
         retryDelays: [0, 3000, 5000, 10000, 20000],
         headers: {
@@ -730,13 +745,20 @@ if (unverifiedTotp) {
           cacheControl: '31536000'
         },
         onError(error) {
-          reject(error);
+          const status = error?.originalResponse?.getStatus?.();
+          const body = error?.originalResponse?.getBody?.();
+          const detail = [error?.message, status ? `HTTP ${status}` : '', body || ''].filter(Boolean).join(' · ');
+          finish(reject, new Error(detail || 'Resumable upload failed.'));
         },
         onProgress(bytesUploaded, bytesTotal) {
           onProgress?.(bytesUploaded, bytesTotal);
         },
+        onChunkComplete(chunkSize, bytesAccepted, bytesTotal) {
+          onChunkComplete?.(bytesAccepted, bytesTotal);
+        },
         onSuccess() {
-          resolve();
+          onConfirmed?.(file.size, file.size);
+          finish(resolve);
         }
       });
 
@@ -747,8 +769,38 @@ if (unverifiedTotp) {
           }
           upload.start();
         })
-        .catch(reject);
+        .catch(error => finish(reject, error));
     });
+  }
+
+  async function uploadEventMediaFile(file, storagePath, onProgress, onChunkComplete, onConfirmed) {
+    // Supabase recommends standard uploads for files up to 6 MB and TUS for larger files.
+    if (file.size <= 6 * 1024 * 1024) {
+      const { error } = await state.sb.storage.from('mj-event-media').upload(storagePath, file, {
+        cacheControl: '31536000',
+        contentType: file.type,
+        upsert: true
+      });
+      if (error) throw error;
+      onConfirmed?.(file.size, file.size);
+      return;
+    }
+
+    return uploadEventMediaTus(file, storagePath, onProgress, onChunkComplete, onConfirmed);
+  }
+
+  function withMediaUploadTimeout(promise, timeoutMs, message) {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const error = new Error(message);
+          error.name = 'MediaUploadTimeoutError';
+          reject(error);
+        }, timeoutMs);
+      })
+    ]).finally(() => clearTimeout(timer));
   }
 
   function updateMediaUploadProgress(index, total, fileName, percent, detail = '') {
@@ -805,7 +857,7 @@ if (unverifiedTotp) {
           const storagePath = await stableEventMediaPath(eventId, originalFile, file);
           const altText = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
           const alreadyAdded = (state.cache.eventMedia || []).some(item =>
-            item.storage_path === storagePath || item.alt_text === altText
+            item.storage_path === storagePath
           );
           if (alreadyAdded) {
             skipped++;
@@ -818,23 +870,56 @@ if (unverifiedTotp) {
           updateMediaUploadProgress(index, files.length, `Uploading: ${originalFile.name}`,
             (index / files.length) * 100, 'Starting secure resumable upload…');
 
-          await uploadEventMediaTus(file, storagePath, (bytesUploaded, bytesTotal) => {
-            const filePercent = bytesTotal ? (bytesUploaded / bytesTotal) * 100 : 0;
-            const overallPercent = ((index + filePercent / 100) / files.length) * 100;
-            updateMediaUploadProgress(index + 1, files.length, `Uploading: ${originalFile.name}`,
+          const showSentProgress = (bytesSent, bytesTotal) => {
+            const sentPercent = bytesTotal ? (bytesSent / bytesTotal) * 100 : 0;
+            const overallPercent = ((index + sentPercent / 100) / files.length) * 100;
+            updateMediaUploadProgress(index + 1, files.length, `Sending: ${originalFile.name}`,
               overallPercent,
-              `${filePercent.toFixed(0)}% · ${(bytesUploaded / 1024 / 1024).toFixed(1)} / ${(bytesTotal / 1024 / 1024).toFixed(1)} MB`);
+              sentPercent >= 100
+                ? `100% sent · waiting for Storage confirmation · ${(bytesTotal / 1024 / 1024).toFixed(1)} MB`
+                : `${sentPercent.toFixed(0)}% sent · ${(bytesSent / 1024 / 1024).toFixed(1)} / ${(bytesTotal / 1024 / 1024).toFixed(1)} MB`);
             if (submit) submit.textContent = `Uploading ${index + 1}/${files.length}…`;
+          };
+          const showAcceptedProgress = (bytesAccepted, bytesTotal) => {
+            const acceptedPercent = bytesTotal ? (bytesAccepted / bytesTotal) * 100 : 0;
+            const overallPercent = ((index + acceptedPercent / 100) / files.length) * 100;
+            updateMediaUploadProgress(index + 1, files.length, `Storage confirmed: ${originalFile.name}`,
+              overallPercent,
+              `${acceptedPercent.toFixed(0)}% confirmed by Storage · saving gallery record next`);
+          };
+
+          await uploadEventMediaFile(file, storagePath, showSentProgress, showAcceptedProgress, () => {
+            updateMediaUploadProgress(index + 1, files.length, `Storage confirmed: ${originalFile.name}`,
+              ((index + 1) / files.length) * 100,
+              'Storage confirmed the file. Saving it to the event gallery…');
           });
 
           const isCover = publishOnUpload && !hasCover && mediaType === 'image';
-          const { error: insertError } = await state.sb.from('mj_event_media').insert({
-            event_id: eventId, media_type: mediaType, storage_path: storagePath,
-            alt_text: altText,
-            is_published: publishOnUpload, is_cover: isCover,
-            sort_order: (state.cache.eventMedia?.length || 0) + uploaded,
-            created_by: state.user.id
-          });
+          updateMediaUploadProgress(index + 1, files.length, `Saving to gallery: ${originalFile.name}`,
+            ((index + 1) / files.length) * 100,
+            'File is safely in Storage. Waiting for the event gallery record…');
+
+          let insertError = null;
+          try {
+            const insertResult = await withMediaUploadTimeout(
+              state.sb.from('mj_event_media').insert({
+                event_id: eventId, media_type: mediaType, storage_path: storagePath,
+                alt_text: altText,
+                is_published: publishOnUpload, is_cover: isCover,
+                sort_order: (state.cache.eventMedia?.length || 0) + uploaded,
+                created_by: state.user.id
+              }),
+              30000,
+              'Storage accepted the file, but the event gallery database did not respond within 30 seconds. Refresh the gallery before retrying; the file may already have been registered.'
+            );
+            insertError = insertResult.error;
+          } catch (error) {
+            // Keep the storage object on a timeout because the insert may still complete server-side.
+            if (error?.name !== 'MediaUploadTimeoutError') {
+              await state.sb.storage.from('mj-event-media').remove([storagePath]);
+            }
+            throw error;
+          }
           if (insertError) {
             await state.sb.storage.from('mj-event-media').remove([storagePath]);
             throw insertError;
