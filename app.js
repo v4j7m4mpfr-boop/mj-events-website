@@ -571,7 +571,7 @@
       return `<figure class="detail-photo"><img src="${escapeHtml(url)}" alt="${escapeHtml(item.alt_text || event.title + " event photo " + (index + 1))}" loading="lazy">${caption}</figure>`;
     }).join("");
     const gallerySection = galleryMarkup
-      ? `<section class="event-gallery"><div class="section-kicker">EVENT GALLERY</div><div class="detail-gallery">${galleryMarkup}</div></section>`
+      ? `<section class="event-gallery"><div class="event-gallery-heading"><div><p class="section-kicker">THE EXPERIENCE / IN FRAMES</p><h2>Moments that <em>stay.</em></h2></div><p>A closer look at the people, atmosphere and details that shaped the event.</p></div><div class="detail-gallery">${galleryMarkup}</div></section>`
       : "";
     const background = poster
       ? `linear-gradient(90deg,rgba(0,0,0,.84),rgba(0,0,0,.25)),linear-gradient(0deg,rgba(0,0,0,.88),transparent 80%),url("${escapeHtml(poster)}")`
@@ -699,7 +699,7 @@
         <div class="section-kicker">THE STORY</div>
         <div><h2>Made for the moment.</h2><p>${event.description}</p></div>
       </section>
-      <section class="event-gallery"><div class="section-kicker">EVENT GALLERY</div><div class="detail-gallery">${images}</div></section>
+      <section class="event-gallery"><div class="event-gallery-heading"><div><p class="section-kicker">THE EXPERIENCE / IN FRAMES</p><h2>Moments that <em>stay.</em></h2></div><p>A closer look at the people, atmosphere and details that shaped the event.</p></div><div class="detail-gallery">${images}</div></section>
 `;
   }
 })();
