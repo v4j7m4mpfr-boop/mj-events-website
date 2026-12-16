@@ -868,7 +868,7 @@ if (unverifiedTotp) {
 
           const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
           updateMediaUploadProgress(index, files.length, `Uploading: ${originalFile.name}`,
-            (index / files.length) * 100, 'Starting secure resumable upload…');
+            (index / files.length) * 100, 'Starting upload to Storage…');
 
           const showSentProgress = (bytesSent, bytesTotal) => {
             const sentPercent = bytesTotal ? (bytesSent / bytesTotal) * 100 : 0;
