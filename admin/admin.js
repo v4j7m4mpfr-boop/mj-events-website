@@ -550,6 +550,8 @@ if (unverifiedTotp) {
     if (mediaError) return showPageError(mediaError, 'Could not load this event gallery. Apply the Media Library database migration first.');
     state.cache.activeMediaEvent = event;
     state.cache.eventMedia = media || [];
+    const availableMediaIds = new Set(state.cache.eventMedia.map(item => item.id));
+    state.selectedMediaIds = new Set([...state.selectedMediaIds].filter(id => availableMediaIds.has(id)));
     const mediaCards = state.cache.eventMedia.map(item => {
       const url = eventMediaUrl(item);
       const selected = state.selectedMediaIds.has(item.id);
@@ -809,7 +811,7 @@ if (unverifiedTotp) {
         .in('id', mediaIds);
       if (error) throw error;
       state.selectedMediaIds.clear();
-      toast(`${mediaIds.length} selected media item(s) ${action}ed.`);
+      toast(`${mediaIds.length} selected media item(s) ${publish ? 'published' : 'hidden'}.`);
       await renderEventMediaManager(event.id);
     } finally {
       setBusy(button, false);
