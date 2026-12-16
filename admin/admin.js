@@ -20,6 +20,7 @@
     mfaIsEnrollment: false,
     cache: {},
     selectedEventId: null,
+    selectedMediaIds: new Set(),
   };
 
   const SECTION_META = {
@@ -551,11 +552,15 @@ if (unverifiedTotp) {
     state.cache.eventMedia = media || [];
     const mediaCards = state.cache.eventMedia.map(item => {
       const url = eventMediaUrl(item);
+      const selected = state.selectedMediaIds.has(item.id);
       const preview = item.media_type === 'video'
         ? `<video src="${escapeHtml(url)}" muted playsinline preload="metadata"></video>`
         : `<img src="${escapeHtml(url)}" alt="${escapeHtml(item.alt_text || event.title)}" loading="lazy">`;
-      return `<article class="media-asset-card">
-        <div class="media-asset-preview">${preview}${item.is_cover ? '<span class="media-cover-flag">COVER IMAGE</span>' : ''}</div>
+      return `<article class="media-asset-card ${selected ? 'is-selected' : ''}">
+        <div class="media-asset-preview">${preview}
+          <label class="media-select-checkbox"><input type="checkbox" data-select-event-media="${item.id}" ${selected ? 'checked' : ''}><span>Select</span></label>
+          ${item.is_cover ? '<span class="media-cover-flag">COVER IMAGE</span>' : ''}
+        </div>
         <div class="media-asset-info"><div class="media-asset-top"><span class="eyebrow">${escapeHtml(item.media_type.toUpperCase())}</span>${mediaVisibilityLabel(item)}</div>
           <strong>${escapeHtml(item.caption || item.alt_text || 'Untitled media')}</strong>
           <div class="media-asset-actions">
@@ -598,13 +603,28 @@ if (unverifiedTotp) {
         </form>
       </section>
       <section class="media-gallery-panel">
-        <div class="media-gallery-heading"><div><span class="eyebrow">03 / EVENT GALLERY</span><h3>Gallery assets <span>${state.cache.eventMedia.length}</span></h3></div><div class="media-gallery-counts"><span>${state.cache.eventMedia.filter(item => item.is_published).length} published</span><span>${state.cache.eventMedia.filter(item => !item.is_published).length} hidden</span>${state.cache.eventMedia.some(item => !item.is_published) && ['published','completed'].includes(event.status) ? '<button class="btn btn-primary btn-small" data-publish-all-event-media>Publish all hidden</button>' : ''}</div></div>
+        <div class="media-gallery-heading">
+          <div><span class="eyebrow">03 / EVENT GALLERY</span><h3>Gallery assets <span>${state.cache.eventMedia.length}</span></h3></div>
+          <div class="media-gallery-controls">
+            <div class="media-gallery-counts"><span>${state.cache.eventMedia.filter(item => item.is_published).length} published</span><span>${state.cache.eventMedia.filter(item => !item.is_published).length} hidden</span></div>
+            ${state.cache.eventMedia.length ? `<div class="media-bulk-actions">
+              <span id="media-selected-count" class="media-selection-count">0 selected</span>
+              <button class="btn btn-ghost btn-small" data-select-all-event-media>Select all</button>
+              <button class="btn btn-ghost btn-small" data-clear-event-media-selection>Clear</button>
+              <button class="btn btn-primary btn-small" data-publish-selected-event-media disabled>Publish selected</button>
+              <button class="btn btn-ghost btn-small" data-hide-selected-event-media disabled>Hide selected</button>
+              ${state.cache.eventMedia.some(item => !item.is_published) && ['published','completed'].includes(event.status) ? '<button class="btn btn-primary btn-small" data-publish-all-event-media>Publish all hidden</button>' : ''}
+            </div>` : ''}
+          </div>
+        </div>
         <div class="media-assets-grid">${mediaCards || '<div class="empty-panel">No media uploaded for this event yet.</div>'}</div>
       </section>`;
+    updateMediaSelectionUI();
   }
 
   function openEventMediaManager(eventId) {
     state.selectedEventId = eventId;
+    state.selectedMediaIds.clear();
     state.section = 'media';
     $$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.section === 'media'));
     renderCurrentSection();
@@ -723,16 +743,93 @@ if (unverifiedTotp) {
     await renderEventMediaManager(eventId);
   }
 
+  function updateMediaSelectionUI() {
+    const selectedCount = state.selectedMediaIds.size;
+    const count = $('#media-selected-count');
+    if (count) count.textContent = `${selectedCount} selected`;
+    const canPublish = ['published', 'completed'].includes(state.cache.activeMediaEvent?.status);
+    const publishButton = $('[data-publish-selected-event-media]');
+    const hideButton = $('[data-hide-selected-event-media]');
+    if (publishButton) publishButton.disabled = selectedCount === 0 || !canPublish;
+    if (hideButton) hideButton.disabled = selectedCount === 0;
+    const selectAllButton = $('[data-select-all-event-media]');
+    if (selectAllButton) {
+      const total = (state.cache.eventMedia || []).length;
+      selectAllButton.textContent = total > 0 && selectedCount === total ? 'Deselect all' : 'Select all';
+    }
+  }
+
+  function handleMediaSelectionChange(event) {
+    const input = event.target;
+    if (!input.matches?.('[data-select-event-media]')) return;
+    const mediaId = input.dataset.selectEventMedia;
+    if (input.checked) state.selectedMediaIds.add(mediaId);
+    else state.selectedMediaIds.delete(mediaId);
+    input.closest('.media-asset-card')?.classList.toggle('is-selected', input.checked);
+    updateMediaSelectionUI();
+  }
+
+  function toggleAllEventMediaSelection() {
+    const items = state.cache.eventMedia || [];
+    const allSelected = items.length > 0 && state.selectedMediaIds.size === items.length;
+    state.selectedMediaIds = allSelected ? new Set() : new Set(items.map(item => item.id));
+    $('[data-select-event-media]').forEach(input => {
+      input.checked = state.selectedMediaIds.has(input.dataset.selectEventMedia);
+      input.closest('.media-asset-card')?.classList.toggle('is-selected', input.checked);
+    });
+    updateMediaSelectionUI();
+  }
+
+  function clearEventMediaSelection() {
+    state.selectedMediaIds.clear();
+    $('[data-select-event-media]').forEach(input => {
+      input.checked = false;
+      input.closest('.media-asset-card')?.classList.remove('is-selected');
+    });
+    updateMediaSelectionUI();
+  }
+
+  async function updateSelectedEventMedia(publish) {
+    const event = state.cache.activeMediaEvent || {};
+    const mediaIds = [...state.selectedMediaIds];
+    if (!mediaIds.length) throw new Error('Select at least one media item first.');
+    if (publish && !['published', 'completed'].includes(event.status)) {
+      throw new Error('Publish or complete this event before publishing its gallery.');
+    }
+    const action = publish ? 'publish' : 'hide';
+    if (!window.confirm(`${publish ? 'Publish' : 'Hide'} the ${mediaIds.length} selected media item(s) on the website?`)) return;
+    const button = publish ? $('[data-publish-selected-event-media]') : $('[data-hide-selected-event-media]');
+    setBusy(button, true, publish ? 'Publishing…' : 'Hiding…');
+    try {
+      const payload = { is_published: publish, updated_at: new Date().toISOString() };
+      if (!publish) payload.is_cover = false;
+      const { error } = await state.sb.from('mj_event_media')
+        .update(payload)
+        .eq('event_id', event.id)
+        .in('id', mediaIds);
+      if (error) throw error;
+      state.selectedMediaIds.clear();
+      toast(`${mediaIds.length} selected media item(s) ${action}ed.`);
+      await renderEventMediaManager(event.id);
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
   async function publishAllHiddenEventMedia() {
     const event = state.cache.activeMediaEvent || {};
     if (!['published', 'completed'].includes(event.status)) {
       throw new Error('Publish or complete this event first. Draft event galleries stay private.');
     }
+    const hiddenCount = (state.cache.eventMedia || []).filter(item => !item.is_published).length;
+    if (!hiddenCount) return toast('There are no hidden media items to publish.');
+    if (!window.confirm(`Publish all ${hiddenCount} hidden media item(s) for this event?`)) return;
     const { error } = await state.sb.from('mj_event_media')
       .update({ is_published: true, updated_at: new Date().toISOString() })
       .eq('event_id', event.id)
       .eq('is_published', false);
     if (error) throw error;
+    state.selectedMediaIds.clear();
     toast('All hidden media is now published on the website.');
     await renderEventMediaManager(event.id);
   }
@@ -880,17 +977,45 @@ if (unverifiedTotp) {
 
   async function renderBookings() {
     $('#page-content').innerHTML = '<div class="loading-panel"><span class="spinner"></span>Loading bookings…</div>';
-    const [{ data: bookings, error }, { data: events, error: eventsError }] = await Promise.all([
+    const [{ data: bookings, error }, { data: events, error: eventsError }, { count: expiredCount, error: expiredCountError }] = await Promise.all([
       state.sb.from('mj_bookings').select('*').order('created_at', { ascending: false }).limit(500),
-      state.sb.from('mj_events').select('id,title,slug')
+      state.sb.from('mj_events').select('id,title,slug'),
+      state.sb.from('mj_bookings').select('id', { count: 'exact', head: true }).eq('status', 'expired')
     ]);
     if (error) return showPageError(error, 'Could not load bookings.');
     if (eventsError) return showPageError(eventsError, 'Could not load event names.');
+    if (expiredCountError) return showPageError(expiredCountError, 'Could not count expired bookings.');
     const eventMap = Object.fromEntries((events || []).map(e => [e.id, e.title]));
     state.cache.bookings = bookings || [];
     state.cache.events = events || [];
-    const rows = state.cache.bookings.map(b => `<tr><td><strong class="code-cell">${escapeHtml(b.booking_code)}</strong></td><td><strong>${escapeHtml(b.customer_name)}</strong><div class="muted small">${escapeHtml(b.customer_phone)}</div></td><td>${escapeHtml(eventMap[b.event_id] || '—')}</td><td>${money(b.total_amount)}</td><td>${statusPill(b.status)}</td><td>${dateTime(b.expires_at)}</td><td>${dateTime(b.created_at)}</td><td><button class="btn btn-ghost btn-small" data-booking-detail="${b.id}">Details</button></td></tr>`).join('');
-    $('#page-content').innerHTML = `${pageIntro('Bookings', 'Customer reservations and their payment windows. Booking records are read-only here; payment review controls ticket issuance.')}${tablePanel(searchToolbar('Search code, customer or phone…'), ['Booking','Customer','Event','Total','Status','Expires','Created',''], rows, 'No bookings have been created yet.')}`;
+    const rows = state.cache.bookings.map(b => `<tr><td><strong class="code-cell">${escapeHtml(b.booking_code)}</strong></td><td><strong>${escapeHtml(b.customer_name)}</strong><div class="muted small">${escapeHtml(b.customer_phone)}</div></td><td>${escapeHtml(eventMap[b.event_id] || '—')}</td><td>${money(b.total_amount)}</td><td>${statusPill(b.status)}</td><td>${dateTime(b.expires_at)}</td><td>${dateTime(b.created_at)}</td><td><div class="row-actions"><button class="btn btn-ghost btn-small" data-booking-detail="${b.id}">Details</button>${b.status === 'expired' ? `<button class="btn btn-danger btn-small" data-delete-expired-booking="${b.id}">Delete</button>` : ''}</div></td></tr>`).join('');
+    const deleteAction = `<button class="btn btn-danger" data-delete-expired-bookings ${expiredCount ? '' : 'disabled'}>Delete expired (${expiredCount || 0})</button>`;
+    $('#page-content').innerHTML = `${pageIntro('Bookings', 'Review reservations and clean up expired records. Bookings linked to payments or issued tickets are protected.', deleteAction)}${tablePanel(searchToolbar('Search code, customer or phone…'), ['Booking','Customer','Event','Total','Status','Expires','Created','Actions'], rows, 'No bookings have been created yet.')}`;
+  }
+
+  async function deleteExpiredBookings(bookingIds = null, button = null) {
+    const selectedIds = Array.isArray(bookingIds) && bookingIds.length ? bookingIds : null;
+    const selectedBooking = selectedIds?.length === 1
+      ? (state.cache.bookings || []).find(item => item.id === selectedIds[0])
+      : null;
+    const prompt = selectedBooking
+      ? `Permanently delete expired booking ${selectedBooking.booking_code}? This cannot be undone. Any booking linked to a payment or issued ticket will be kept.`
+      : 'Permanently delete all eligible expired bookings? This cannot be undone. Any booking linked to a payment or issued ticket will be kept.';
+    if (!window.confirm(prompt)) return;
+    setBusy(button, true, 'Deleting…');
+    try {
+      const { data, error } = await state.sb.rpc('mj_admin_delete_expired_bookings', {
+        p_booking_ids: selectedIds
+      });
+      if (error) throw error;
+      const deleted = Number(data || 0);
+      toast(deleted
+        ? `${deleted} expired booking${deleted === 1 ? '' : 's'} deleted.`
+        : 'No eligible expired bookings were deleted. Records linked to payments or issued tickets are kept.');
+      await renderBookings();
+    } finally {
+      setBusy(button, false);
+    }
   }
 
   async function showBookingDetail(id) {
@@ -1458,7 +1583,11 @@ if (unverifiedTotp) {
       if (target.hasAttribute('data-new-event')) return openEventEditor();
       if (target.dataset.editEvent) return openEventEditor(target.dataset.editEvent);
       if (target.dataset.manageEventMedia) return openEventMediaManager(target.dataset.manageEventMedia);
-      if (target.hasAttribute('data-back-media')) { state.selectedEventId = null; return renderMediaLibrary(); }
+      if (target.hasAttribute('data-back-media')) { state.selectedEventId = null; state.selectedMediaIds.clear(); return renderMediaLibrary(); }
+      if (target.hasAttribute('data-select-all-event-media')) return toggleAllEventMediaSelection();
+      if (target.hasAttribute('data-clear-event-media-selection')) return clearEventMediaSelection();
+      if (target.hasAttribute('data-publish-selected-event-media')) return updateSelectedEventMedia(true);
+      if (target.hasAttribute('data-hide-selected-event-media')) return updateSelectedEventMedia(false);
       if (target.dataset.editEventMedia) return openEventMediaEditor(target.dataset.editEventMedia);
       if (target.dataset.toggleEventMedia) return toggleEventMedia(target.dataset.toggleEventMedia);
       if (target.dataset.setEventCover) return setEventCover(target.dataset.setEventCover);
@@ -1468,6 +1597,8 @@ if (unverifiedTotp) {
       if (target.hasAttribute('data-new-category')) return openCategoryEditor();
       if (target.dataset.editCategory) return openCategoryEditor(target.dataset.editCategory);
       if (target.dataset.bookingDetail) return showBookingDetail(target.dataset.bookingDetail);
+      if (target.dataset.deleteExpiredBooking) return deleteExpiredBookings([target.dataset.deleteExpiredBooking], target);
+      if (target.hasAttribute('data-delete-expired-bookings')) return deleteExpiredBookings(null, target);
       if (target.dataset.issueTestTickets) return issueTestTickets(target.dataset.issueTestTickets);
       if (target.dataset.proof) return viewProof(target.dataset.proof);
       if (target.dataset.ticketQr) return showTicketQr(target.dataset.ticketQr);
@@ -1531,6 +1662,7 @@ if (unverifiedTotp) {
     $('#refresh-btn').addEventListener('click', () => renderCurrentSection().catch(error => showPageError(error, 'Refresh failed.')));
     document.addEventListener('click', handleClick);
     document.addEventListener('input', event => { if (event.target.matches('[data-table-search]')) applyTableSearch(event.target); });
+    document.addEventListener('change', handleMediaSelectionChange);
     $('#editor-form').addEventListener('submit', handleEditorSubmit);
     document.addEventListener('submit', handleCheckinSubmit);
     document.addEventListener('submit', handleMediaFormSubmit);
