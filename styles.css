@@ -2584,3 +2584,79 @@
 @media(prefers-reduced-motion:reduce){
   .service-card,.service-image img,.service-rule{transition:none!important}
 }
+
+
+/* WHAT WE DO — refined closing CTA */
+.services-foot{
+  align-items:center;
+  gap:24px;
+}
+.services-foot>span{
+  color:#77716b;
+  font-size:8px;
+  letter-spacing:.19em;
+}
+.services-foot a{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:inline-flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:34px;
+  min-width:310px;
+  padding:8px 9px 8px 22px;
+  border:1px solid rgba(20,20,20,.22);
+  border-radius:999px;
+  background:rgba(255,255,255,.42);
+  color:#171615;
+  font:600 9px/1.2 "Space Grotesk",sans-serif;
+  letter-spacing:.13em;
+  transition:color .35s ease,border-color .35s ease,background .35s ease,transform .35s ease,box-shadow .35s ease;
+}
+.services-foot a::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:#a52a37;
+  transform:translateX(-102%);
+  transition:transform .45s cubic-bezier(.2,.7,.2,1);
+}
+.services-foot a b{
+  display:grid;
+  place-items:center;
+  flex:0 0 35px;
+  width:35px;
+  height:35px;
+  border-radius:50%;
+  background:#171615;
+  color:#fff;
+  font-size:16px;
+  font-weight:400;
+  transition:transform .35s ease,background .35s ease,color .35s ease;
+}
+.services-foot a:hover{
+  transform:translateY(-3px);
+  border-color:#a52a37;
+  background:#a52a37;
+  color:#fff;
+  box-shadow:0 12px 28px rgba(165,42,55,.2);
+}
+.services-foot a:hover::before{transform:translateX(0)}
+.services-foot a:hover b{
+  transform:rotate(45deg);
+  background:#fff;
+  color:#a52a37;
+}
+@media(max-width:640px){
+  .services-foot{align-items:stretch;gap:16px}
+  .services-foot a{
+    width:100%;
+    min-width:0;
+    padding:7px 8px 7px 16px;
+    font-size:8px;
+    letter-spacing:.1em;
+  }
+  .services-foot a b{flex-basis:33px;width:33px;height:33px}
+}
