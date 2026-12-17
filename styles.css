@@ -2240,6 +2240,22 @@
 }
 .site-header .menu-toggle { display: none; }
 
+/* DESKTOP FIX — center the complete glass navigation on the viewport,
+   independently of the logo sitting on the left. */
+@media (min-width: 981px) {
+  .site-header .main-nav {
+    position: absolute;
+    left: 50%;
+    right: auto;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: max-content;
+    max-width: calc(100vw - 220px);
+    margin: 0;
+    flex: 0 0 auto;
+  }
+}
+
 @media (max-width: 1120px) and (min-width: 981px) {
   .site-header { width: calc(100% - 5vw); gap: 16px; }
   .site-header .brand { flex-basis: 88px; width: 88px; }
