@@ -10,7 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script src="./config.js"></script>
   <script src="./admin.js" defer></script>
 </head>
@@ -53,6 +55,7 @@
         <button class="nav-item active" data-section="overview"><span class="nav-icon">◫</span>Overview</button>
         <div class="nav-group-label" data-group="mj">MJ EVENTS</div>
         <button class="nav-item" data-section="events" data-brand-only="mj"><span class="nav-icon">✦</span>Events</button>
+        <button class="nav-item" data-section="media" data-brand-only="mj"><span class="nav-icon">▧</span>Media Library</button>
         <button class="nav-item" data-section="categories-mj" data-brand-only="mj"><span class="nav-icon">▤</span>Ticket categories</button>
         <button class="nav-item" data-section="bookings" data-brand-only="mj"><span class="nav-icon">◷</span>Bookings</button>
         <button class="nav-item" data-section="payments" data-brand-only="mj"><span class="nav-icon">⇄</span>Payments <span id="pending-badge" class="nav-count hidden">0</span></button>

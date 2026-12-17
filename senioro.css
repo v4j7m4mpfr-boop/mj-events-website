@@ -2065,3 +2065,11 @@ body > :not(.sr-coming-soon) {
     font-size: 6.5px;
   }
 }
+
+
+/* MJ EVENTS PARENT BRAND IN SENIORO FOOTER */
+.sr-footer-brand .mj-parent-brand{display:inline-flex;align-items:center;justify-content:flex-start;margin:18px 0 4px;opacity:.92}
+.sr-footer-brand .mj-parent-brand img{display:block;width:72px;height:66px;object-fit:contain}
+@media(max-width:760px){.sr-footer-brand .mj-parent-brand img{width:62px;height:58px}}
+
+.mj-header-mark{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin-left:clamp(12px,2vw,28px)}.mj-header-mark img{display:block;width:46px;height:48px;object-fit:contain}@media(max-width:760px){.mj-header-mark{margin-left:8px}.mj-header-mark img{width:34px;height:38px}}

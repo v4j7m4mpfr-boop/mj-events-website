@@ -74,6 +74,12 @@
     if (section) section.hidden = true;
   });
 
+  loadArchiveEvents().catch(error => {
+    console.warn("Event archive could not be loaded:", error);
+    const grid = document.getElementById("events-grid");
+    // Keep the original homepage event cards visible if the database is temporarily unavailable.
+  });
+
   const eventRoot = document.getElementById("event-detail");
   if (eventRoot) {
     const liveSlug = new URLSearchParams(window.location.search).get("slug");
@@ -88,6 +94,22 @@
     }
   }
 
+
+  // Keep already-open public pages in sync with edits made in the Admin dashboard.
+  // The companion migration adds these tables to Supabase Realtime publication.
+  if (publicDb?.channel && (document.getElementById("events-grid") || document.getElementById("upcoming-events") || eventRoot)) {
+    let liveRefreshTimer = null;
+    publicDb.channel("mj-public-content-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "mj_events" }, () => {
+        window.clearTimeout(liveRefreshTimer);
+        liveRefreshTimer = window.setTimeout(() => window.location.reload(), 500);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "mj_event_media" }, () => {
+        window.clearTimeout(liveRefreshTimer);
+        liveRefreshTimer = window.setTimeout(() => window.location.reload(), 500);
+      })
+      .subscribe();
+  }
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -122,6 +144,12 @@
       return "";
     }
     return publicDb?.storage?.from("media").getPublicUrl(value).data?.publicUrl || "";
+  }
+
+  function getEventMediaUrl(item) {
+    if (item?.external_url && /^https:\/\//i.test(item.external_url)) return item.external_url;
+    if (!item?.storage_path || !publicDb) return "";
+    return publicDb.storage.from("mj-event-media").getPublicUrl(item.storage_path).data?.publicUrl || "";
   }
 
   function renderUpcomingCard(event, index) {
@@ -232,6 +260,62 @@
     section.hidden = false;
     const navLink = document.getElementById("upcoming-nav-link");
     if (navLink) navLink.hidden = false;
+  }
+
+
+  function renderArchiveEventCard(event, cover) {
+    const href = "/event.html?slug=" + encodeURIComponent(event.slug);
+    const imageUrl = getEventMediaUrl(cover) || getEventPosterUrl(event.poster_path);
+    const image = imageUrl
+      ? `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(cover?.alt_text || event.title)}" loading="lazy">`
+      : `<div class="upcoming-poster-placeholder"><span>MJ EVENTS</span><strong>${escapeHtml(event.title)}</strong><small>EVENT ARCHIVE</small></div>`;
+    const label = [event.date_label || new Date(event.starts_at).getFullYear(), event.event_type || "EVENT"].filter(Boolean).join(" · ");
+    return `
+      <a class="event-card" href="${href}">
+        ${image}
+        <div class="event-overlay"></div>
+        <div class="event-meta"><span>${escapeHtml(label)}</span></div>
+        <div class="event-title"><h3>${escapeHtml(event.artist_name || event.title)}</h3></div>
+      </a>`;
+  }
+
+  async function loadArchiveEvents() {
+    const grid = document.getElementById("events-grid");
+    if (!grid || !publicDb) return;
+    const { data: events, error } = await publicDb
+      .from("mj_events")
+      .select("id,slug,title,artist_name,venue_name,city,starts_at,timezone,poster_path,event_type,date_label")
+      .or(`status.eq.completed,and(status.eq.published,starts_at.lt.${new Date().toISOString()})`)
+      .order("starts_at", { ascending: false });
+    if (error) throw error;
+
+    let media = [];
+    if (events?.length) {
+      const { data, error: mediaError } = await publicDb
+        .from("mj_event_media")
+        .select("id,event_id,media_type,storage_path,external_url,alt_text,caption,is_cover,sort_order")
+        .in("event_id", events.map(item => item.id))
+        .eq("is_published", true)
+        .order("sort_order", { ascending: true });
+      if (mediaError) throw mediaError;
+      media = data || [];
+    }
+
+    const covers = new Map();
+    media.filter(item => item.is_cover && item.media_type === "image").forEach(item => covers.set(item.event_id, item));
+    // Keep the original seven homepage stories as a safe fallback if no
+    // public archive records exist yet; do not replace them with an empty state.
+    if (events?.length) {
+      grid.innerHTML = events.map(event => renderArchiveEventCard(
+        event,
+        covers.get(event.id) || media.find(item => item.event_id === event.id && item.media_type === "image")
+      )).join("");
+    }
+
+    const moreEventsButton = document.getElementById("show-more-events");
+    if (moreEventsButton && (events?.length || 0) <= 6) {
+      moreEventsButton.closest(".work-foot")?.remove();
+    }
   }
 
   function renderEventUnavailable(root) {
@@ -443,9 +527,9 @@
 
     const { data: event, error } = await publicDb
       .from("mj_events")
-      .select("id,slug,title,artist_name,description,venue_name,city,starts_at,doors_open_at,timezone,poster_path,status")
+      .select("id,slug,title,artist_name,description,venue_name,city,starts_at,doors_open_at,timezone,poster_path,status,event_type,date_label")
       .eq("slug", slug)
-      .eq("status", "published")
+      .in("status", ["published", "completed"])
       .maybeSingle();
 
     if (error) throw error;
@@ -454,23 +538,47 @@
       return;
     }
 
-    const { data: ticketCategories, error: categoryError } = await publicDb
-      .from("mj_ticket_categories")
-      .select("id,name,description,price,quantity_total,quantity_reserved,quantity_sold,sales_start_at,sales_end_at,sort_order")
+    const { data: eventMedia, error: mediaError } = await publicDb
+      .from("mj_event_media")
+      .select("id,event_id,media_type,storage_path,external_url,alt_text,caption,is_cover,sort_order")
       .eq("event_id", event.id)
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .order("id", { ascending: true });
+      .eq("is_published", true)
+      .order("sort_order", { ascending: true });
+    if (mediaError) throw mediaError;
 
-    if (categoryError) throw categoryError;
+    let ticketCategories = [];
+    if (event.status === "published") {
+      const { data, error: categoryError } = await publicDb
+        .from("mj_ticket_categories")
+        .select("id,name,description,price,quantity_total,quantity_reserved,quantity_sold,sales_start_at,sales_end_at,sort_order")
+        .eq("event_id", event.id)
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .order("id", { ascending: true });
+      if (categoryError) throw categoryError;
+      ticketCategories = data || [];
+    }
 
-    const poster = getEventPosterUrl(event.poster_path);
+    const coverMedia = (eventMedia || []).find(item => item.is_cover && item.media_type === "image");
+    const poster = getEventMediaUrl(coverMedia) || getEventPosterUrl(event.poster_path);
+    const galleryMarkup = (eventMedia || []).map((item, index) => {
+      const url = getEventMediaUrl(item);
+      if (!url) return "";
+      const caption = item.caption ? `<figcaption>${escapeHtml(item.caption)}</figcaption>` : "";
+      if (item.media_type === "video") {
+        return `<figure class="detail-photo detail-video"><video src="${escapeHtml(url)}" controls playsinline preload="metadata" aria-label="${escapeHtml(item.alt_text || event.title + " video " + (index + 1))}"></video>${caption}</figure>`;
+      }
+      return `<figure class="detail-photo"><img src="${escapeHtml(url)}" alt="${escapeHtml(item.alt_text || event.title + " event photo " + (index + 1))}" loading="lazy">${caption}</figure>`;
+    }).join("");
+    const gallerySection = galleryMarkup
+      ? `<section class="event-gallery"><div class="event-gallery-heading"><div><p class="section-kicker">THE EXPERIENCE / IN FRAMES</p><h2>Moments that <em>stay.</em></h2></div><p>A closer look at the people, atmosphere and details that shaped the event.</p></div><div class="detail-gallery">${galleryMarkup}</div></section>`
+      : "";
     const background = poster
       ? `linear-gradient(90deg,rgba(0,0,0,.84),rgba(0,0,0,.25)),linear-gradient(0deg,rgba(0,0,0,.88),transparent 80%),url("${escapeHtml(poster)}")`
       : "radial-gradient(circle at 75% 20%,rgba(229,9,20,.28),transparent 34%),linear-gradient(135deg,#1b1b1b,#080808 72%)";
     const venue = event.venue_name || "To be announced";
     const city = event.city || "Egypt";
-    const date = formatEventDate(event.starts_at, event.timezone || "Africa/Cairo");
+    const date = event.date_label || formatEventDate(event.starts_at, event.timezone || "Africa/Cairo");
     const title = event.artist_name || event.title;
     const description = event.description || "More information about this event will be announced soon.";
     const message = encodeURIComponent("Hello MJ Events, I would like to know more about " + event.title + ".");
@@ -482,22 +590,27 @@
         <div class="event-hero-bg" style="background-image:${background}"></div>
         <div class="event-hero-overlay"></div>
         <div class="event-hero-content">
-          <a class="back-link" href="/#upcoming">← BACK TO UPCOMING EVENTS</a>
-          <p class="section-kicker">UPCOMING / MJ EVENTS</p>
+          <a class="back-link" href="/#work">← BACK TO OUR EVENTS</a>
+          <p class="section-kicker">${event.status === "completed" ? "EVENT ARCHIVE / MJ EVENTS" : "UPCOMING / MJ EVENTS"}</p>
           <h1>${escapeHtml(title)}</h1>
           <p class="event-subtitle">${escapeHtml(event.title)}</p>
         </div>
       </section>
       <section class="event-facts">
-        <div><span>DATE & TIME</span><strong>${escapeHtml(date)}</strong></div>
+        <div><span>DATE</span><strong>${escapeHtml(date)}</strong></div>
         <div><span>VENUE</span><strong>${escapeHtml(venue)}</strong></div>
         <div><span>LOCATION</span><strong>${escapeHtml(city)}</strong></div>
       </section>
-      ${renderTicketBookingSection(ticketCategories || [])}
-      <section class="event-next">
+      <section class="event-story">
+        <div class="section-kicker">THE STORY</div>
+        <div><h2>${escapeHtml(event.event_type || "Made for the moment.")}</h2><p>${escapeHtml(description)}</p></div>
+      </section>
+      ${gallerySection}
+      ${event.status === "published" ? renderTicketBookingSection(ticketCategories) : ""}
+      ${event.status === "published" ? `<section class="event-next">
         <p>NEED MORE INFORMATION?</p>
         <a class="contact-button" href="${contactUrl}" target="_blank" rel="noopener noreferrer">ENQUIRE ABOUT THIS EVENT</a>
-      </section>`;
+      </section>` : ""}`;
     revealAsyncContent(root);
     initializeTicketBooking(root, event, ticketCategories || []);
   }
@@ -586,7 +699,7 @@
         <div class="section-kicker">THE STORY</div>
         <div><h2>Made for the moment.</h2><p>${event.description}</p></div>
       </section>
-      <section class="event-gallery"><div class="section-kicker">EVENT GALLERY</div><div class="detail-gallery">${images}</div></section>
+      <section class="event-gallery"><div class="event-gallery-heading"><div><p class="section-kicker">THE EXPERIENCE / IN FRAMES</p><h2>Moments that <em>stay.</em></h2></div><p>A closer look at the people, atmosphere and details that shaped the event.</p></div><div class="detail-gallery">${images}</div></section>
 `;
   }
 })();

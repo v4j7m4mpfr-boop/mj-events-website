@@ -19,11 +19,14 @@
     mfaEnrollSecret: null,
     mfaIsEnrollment: false,
     cache: {},
+    selectedEventId: null,
+    selectedMediaIds: new Set(),
   };
 
   const SECTION_META = {
     overview: ['Overview', 'WORKSPACE / OVERVIEW'],
     events: ['Events', 'MJ EVENTS / EVENTS'],
+    media: ['Media Library', 'MJ EVENTS / MEDIA LIBRARY'],
     'categories-mj': ['Ticket categories', 'MJ EVENTS / TICKET CATEGORIES'],
     bookings: ['Bookings', 'MJ EVENTS / BOOKINGS'],
     payments: ['Payments', 'MJ EVENTS / PAYMENTS'],
@@ -322,6 +325,7 @@ if (unverifiedTotp) {
       element.classList.toggle('hidden', element.dataset.brandOnly !== brand);
     });
     if ((brand === 'mj' && ['products','categories-sr','orders','inventory','reviews','shipping'].includes(state.section)) ||
+        (brand === 'senioro' && state.section === 'media') ||
         (brand === 'senioro' && ['events','categories-mj','bookings','payments','tickets','payment-methods'].includes(state.section))) {
       navigate('overview');
     } else {
@@ -331,6 +335,7 @@ if (unverifiedTotp) {
 
   function navigate(section) {
     state.section = section;
+    if (section !== 'media') state.selectedEventId = null;
     $$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.section === section));
     renderCurrentSection();
   }
@@ -414,8 +419,8 @@ if (unverifiedTotp) {
     const rows = state.cache.events.map(event => `<tr>
       <td><strong>${escapeHtml(event.title)}</strong><div class="muted small">${escapeHtml(event.slug)}</div></td>
       <td>${escapeHtml(event.artist_name || '—')}</td><td>${escapeHtml(event.venue_name || '—')}${event.city ? `<div class="muted small">${escapeHtml(event.city)}</div>` : ''}</td>
-      <td>${dateTime(event.starts_at)}</td><td>${statusPill(event.status)}</td>
-      <td><div class="row-actions"><button class="btn btn-ghost btn-small" data-edit-event="${event.id}">Edit</button><button class="btn btn-ghost btn-small" data-event-categories="${event.id}">Tickets</button></div></td>
+      <td>${escapeHtml(event.date_label || dateTime(event.starts_at))}</td><td>${statusPill(event.status)}</td>
+      <td><div class="row-actions"><button class="btn btn-ghost btn-small" data-edit-event="${event.id}">Edit</button><button class="btn btn-ghost btn-small" data-manage-event-media="${event.id}">Media</button><button class="btn btn-ghost btn-small" data-event-categories="${event.id}">Tickets</button></div></td>
     </tr>`).join('');
     $('#page-content').innerHTML = `${pageIntro('Events', 'Create and manage the events shown on the MJ Events website.', '<button class="btn btn-primary" data-new-event>+ New event</button>')}${tablePanel(searchToolbar('Search events…'), ['Event','Artist','Venue','Start date','Status','Actions'], rows, 'No events yet. Create the first event.')}`;
   }
@@ -429,7 +434,9 @@ if (unverifiedTotp) {
         <label class="field">Artist / performer<input name="artist_name" maxlength="160" value="${escapeHtml(event.artist_name || '')}"></label>
         <label class="field">Venue<input name="venue_name" maxlength="180" value="${escapeHtml(event.venue_name || '')}"></label>
         <label class="field">City<input name="city" maxlength="100" value="${escapeHtml(event.city || '')}"></label>
-        <label class="field full">Poster image URL or public media path<input name="poster_path" maxlength="1000" value="${escapeHtml(event.poster_path || '')}" placeholder="https://… or events/poster.jpg"><small>Optional. For a storage image, paste its object path inside the public “media” bucket.</small></label>
+        <label class="field">Event type<input name="event_type" maxlength="80" value="${escapeHtml(event.event_type || '')}" placeholder="LIVE CONCERT"></label>
+        <label class="field">Display date label<input name="date_label" maxlength="80" value="${escapeHtml(event.date_label || '')}" placeholder="2026 or 14 November 2026"><small>Use a year label for older events when the exact day is not known.</small></label>
+        <label class="field full">Legacy poster path<input name="poster_path" maxlength="1000" value="${escapeHtml(event.poster_path || '')}" placeholder="Optional legacy media path"><small>New cover images are uploaded and selected from the event Media Library.</small></label>
         <label class="field">Event starts<input name="starts_at" type="datetime-local" required value="${localDateValue(event.starts_at)}"></label>
         <label class="field">Doors open<input name="doors_open_at" type="datetime-local" value="${localDateValue(event.doors_open_at)}"></label>
         <label class="field">Ticket sales start<input name="sales_start_at" type="datetime-local" value="${localDateValue(event.sales_start_at)}"></label>
@@ -469,6 +476,8 @@ if (unverifiedTotp) {
       venue_name: String(fd.get('venue_name') || '').trim() || null,
       city: String(fd.get('city') || '').trim() || null,
       poster_path: String(fd.get('poster_path') || '').trim() || null,
+      event_type: String(fd.get('event_type') || '').trim() || null,
+      date_label: String(fd.get('date_label') || '').trim() || null,
       starts_at: new Date(startsAt).toISOString(),
       doors_open_at: fd.get('doors_open_at') ? new Date(fd.get('doors_open_at')).toISOString() : null,
       sales_start_at: fd.get('sales_start_at') ? new Date(fd.get('sales_start_at')).toISOString() : null,
@@ -486,6 +495,670 @@ if (unverifiedTotp) {
       if (error) throw error;
     }
     closeDialog(); toast('Event saved.'); await renderEvents();
+  }
+
+
+  function eventMediaUrl(item) {
+    if (item?.external_url && /^https:\/\//i.test(item.external_url)) return item.external_url;
+    if (!item?.storage_path) return '';
+    return state.sb.storage.from('mj-event-media').getPublicUrl(item.storage_path).data?.publicUrl || '';
+  }
+
+  function mediaVisibilityLabel(item) {
+    return item.is_published ? '<span class="pill green">Published</span>' : '<span class="pill amber">Hidden</span>';
+  }
+
+  async function renderMediaLibrary() {
+    if (state.selectedEventId) return renderEventMediaManager(state.selectedEventId);
+    $('#page-content').innerHTML = '<div class="loading-panel"><span class="spinner"></span>Loading media library…</div>';
+    const [{ data: events, error: eventError }, { data: media, error: mediaError }] = await Promise.all([
+      state.sb.from('mj_events').select('id,title,slug,artist_name,starts_at,date_label,event_type,status').order('starts_at', { ascending: false }),
+      state.sb.from('mj_event_media').select('id,event_id,media_type,is_published,is_cover')
+    ]);
+    if (eventError) return showPageError(eventError, 'Could not load events.');
+    if (mediaError) return showPageError(mediaError, 'Could not load event media. Apply the Media Library database migration first.');
+    state.cache.mediaLibrary = media || [];
+    const cards = (events || []).map(event => {
+      const assets = state.cache.mediaLibrary.filter(item => item.event_id === event.id);
+      const cover = assets.find(item => item.is_cover && item.is_published) || assets.find(item => item.media_type === 'image' && item.is_published);
+      const coverUrl = eventMediaUrl(cover);
+      const published = assets.filter(item => item.is_published).length;
+      const preview = coverUrl
+        ? `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(event.title)}" loading="lazy">`
+        : '<div class="media-empty-cover">MJ EVENTS</div>';
+      return `<article class="media-event-card">
+        <div class="media-event-cover">${preview}<span class="pill ${event.status === 'completed' ? 'blue' : event.status === 'published' ? 'green' : 'amber'}">${escapeHtml(event.status)}</span></div>
+        <div class="media-event-copy"><div class="eyebrow">${escapeHtml(event.date_label || new Date(event.starts_at).getFullYear())} · ${escapeHtml(event.event_type || 'EVENT')}</div>
+          <h3>${escapeHtml(event.title)}</h3><p>${escapeHtml(event.artist_name || event.slug)}</p>
+          <div class="media-event-stats"><span>${assets.length} assets</span><span>${published} published</span></div>
+          <button class="btn btn-primary btn-small" data-manage-event-media="${event.id}">Manage event ↗</button>
+        </div>
+      </article>`;
+    }).join('');
+    $('#page-content').innerHTML = `
+      ${pageIntro('Media Library', 'Every event has its own gallery, cover image and visibility controls. Manage older and upcoming events from one place.', '<button class="btn btn-primary" data-new-event>+ Add event</button>')}
+      <div class="media-library-grid">${cards || '<div class="empty-panel">No events yet. Create an event to start its media library.</div>'}</div>`;
+  }
+
+  async function renderEventMediaManager(eventId) {
+    $('#page-content').innerHTML = '<div class="loading-panel"><span class="spinner"></span>Opening event workspace…</div>';
+    const [{ data: event, error: eventError }, { data: media, error: mediaError }] = await Promise.all([
+      state.sb.from('mj_events').select('*').eq('id', eventId).single(),
+      state.sb.from('mj_event_media').select('*').eq('event_id', eventId).order('sort_order', { ascending: true }).order('created_at', { ascending: true })
+    ]);
+    if (eventError) return showPageError(eventError, 'Could not load this event.');
+    if (mediaError) return showPageError(mediaError, 'Could not load this event gallery. Apply the Media Library database migration first.');
+    state.cache.activeMediaEvent = event;
+    state.cache.eventMedia = media || [];
+    const availableMediaIds = new Set(state.cache.eventMedia.map(item => item.id));
+    state.selectedMediaIds = new Set([...state.selectedMediaIds].filter(id => availableMediaIds.has(id)));
+    const mediaCards = state.cache.eventMedia.map(item => {
+      const url = eventMediaUrl(item);
+      const selected = state.selectedMediaIds.has(item.id);
+      const preview = item.media_type === 'video'
+        ? `<video src="${escapeHtml(url)}" muted playsinline preload="metadata"></video>`
+        : `<img src="${escapeHtml(url)}" alt="${escapeHtml(item.alt_text || event.title)}" loading="lazy">`;
+      return `<article class="media-asset-card ${selected ? 'is-selected' : ''}">
+        <div class="media-asset-preview">${preview}
+          <label class="media-select-checkbox"><input type="checkbox" data-select-event-media="${item.id}" ${selected ? 'checked' : ''}><span>Select</span></label>
+          ${item.is_cover ? '<span class="media-cover-flag">COVER IMAGE</span>' : ''}
+        </div>
+        <div class="media-asset-info"><div class="media-asset-top"><span class="eyebrow">${escapeHtml(item.media_type.toUpperCase())}</span>${mediaVisibilityLabel(item)}</div>
+          <strong>${escapeHtml(item.caption || item.alt_text || 'Untitled media')}</strong>
+          <div class="media-asset-actions">
+            <button class="btn btn-ghost btn-small" data-edit-event-media="${item.id}">Edit</button>
+            ${item.media_type === 'image' ? `<button class="btn btn-ghost btn-small" data-set-event-cover="${item.id}" ${item.is_cover || !item.is_published ? 'disabled' : ''}>${item.is_cover ? 'Selected cover' : 'Set cover'}</button>` : ''}
+            <button class="btn btn-ghost btn-small" data-toggle-event-media="${item.id}">${item.is_published ? 'Hide' : 'Publish'}</button>
+            <button class="btn btn-danger btn-small" data-delete-event-media="${item.id}">Delete</button>
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+    const dateValue = localDateValue(event.starts_at);
+    $('#page-content').innerHTML = `
+      <div class="media-manager-back"><button class="btn btn-ghost btn-small" data-back-media>← All events / Media Library</button></div>
+      ${pageIntro(event.title, 'Event workspace · edit the story, manage the gallery and choose the public cover.', statusPill(event.status))}
+      <section class="panel media-details-panel">
+        <div class="panel-head"><div><h3>Event details</h3><p class="small">Changes here update the event detail page and archive card.</p></div><span class="eyebrow">01 / EVENT STORY</span></div>
+        <form id="event-details-form" class="panel-body" data-event-id="${event.id}">
+          <div class="form-grid">
+            <label class="field">Event title<input name="title" maxlength="180" required value="${escapeHtml(event.title)}"></label>
+            <label class="field">URL slug<input name="slug" maxlength="180" required pattern="[a-z0-9]+(-[a-z0-9]+)*" value="${escapeHtml(event.slug)}"></label>
+            <label class="field">Artist / performers<input name="artist_name" maxlength="160" value="${escapeHtml(event.artist_name || '')}"></label>
+            <label class="field">Event type<input name="event_type" maxlength="80" value="${escapeHtml(event.event_type || '')}" placeholder="LIVE CONCERT"></label>
+            <label class="field">Venue<input name="venue_name" maxlength="180" value="${escapeHtml(event.venue_name || '')}"></label>
+            <label class="field">City / location<input name="city" maxlength="100" value="${escapeHtml(event.city || '')}"></label>
+            <label class="field">Event date & time<input name="starts_at" type="datetime-local" required value="${dateValue}"></label>
+            <label class="field">Public date label<input name="date_label" maxlength="80" value="${escapeHtml(event.date_label || '')}" placeholder="2021 or 14 November 2026"><small>Helpful for archive entries where only the year is known.</small></label>
+            <label class="field">Doors open<input name="doors_open_at" type="datetime-local" value="${localDateValue(event.doors_open_at)}"></label>
+            <label class="field">Event visibility<select name="status">${['draft','published','completed','cancelled'].map(value => `<option value="${value}" ${event.status === value ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
+            <label class="field full">Event description<textarea name="description" maxlength="5000">${escapeHtml(event.description || '')}</textarea></label>
+          </div>
+          <div class="media-save-row"><span class="small">Draft events stay off the public site. Completed events appear in Our Events.</span><button class="btn btn-primary" type="submit">Save event details</button></div>
+        </form>
+      </section>
+      <section class="panel media-upload-panel">
+        <div class="panel-head"><div><h3>Upload to this event</h3><p class="small">Images and MP4 / WebM videos · up to 50 MB per file.</p></div><span class="eyebrow">02 / MEDIA UPLOAD</span></div>
+        <form id="media-upload-form" class="panel-body" data-event-id="${event.id}">
+          <label class="media-upload-drop"><span class="media-upload-icon">＋</span><strong>Add photos or videos</strong><small>Choose multiple files. Uploads to public events appear on the website automatically. Draft event media stays hidden.</small><input type="file" name="media_files" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif,video/mp4,video/webm" multiple required></label>
+          <div class="media-save-row"><span class="small">Uploads run one file at a time and can resume after network interruptions. Keep this tab open until the batch finishes.</span><button class="btn btn-primary" type="submit">Upload selected files</button></div>
+          <div id="media-upload-progress" class="media-upload-progress hidden" aria-live="polite">
+            <div class="media-upload-progress-head"><strong id="media-upload-progress-title">Preparing uploads…</strong><span id="media-upload-progress-count">0/0</span></div>
+            <div class="media-upload-progress-track"><span id="media-upload-progress-bar"></span></div>
+            <p id="media-upload-progress-note" class="small">Waiting to start.</p>
+          </div>
+        </form>
+      </section>
+      <section class="media-gallery-panel">
+        <div class="media-gallery-heading">
+          <div><span class="eyebrow">03 / EVENT GALLERY</span><h3>Gallery assets <span>${state.cache.eventMedia.length}</span></h3></div>
+          <div class="media-gallery-controls">
+            <div class="media-gallery-counts"><span>${state.cache.eventMedia.filter(item => item.is_published).length} published</span><span>${state.cache.eventMedia.filter(item => !item.is_published).length} hidden</span></div>
+            ${state.cache.eventMedia.length ? `<div class="media-bulk-actions">
+              <span id="media-selected-count" class="media-selection-count">0 selected</span>
+              <button class="btn btn-ghost btn-small" data-select-all-event-media>Select all</button>
+              <button class="btn btn-danger btn-small" data-delete-selected-event-media disabled>Delete selected</button>
+              <button class="btn btn-primary btn-small" data-publish-selected-event-media disabled>Publish selected</button>
+              <button class="btn btn-ghost btn-small" data-hide-selected-event-media disabled>Hide selected</button>
+              ${state.cache.eventMedia.some(item => !item.is_published) && ['published','completed'].includes(event.status) ? '<button class="btn btn-primary btn-small" data-publish-all-event-media>Publish all hidden</button>' : ''}
+            </div>` : ''}
+          </div>
+        </div>
+        <div class="media-assets-grid">${mediaCards || '<div class="empty-panel">No media uploaded for this event yet.</div>'}</div>
+      </section>`;
+    updateMediaSelectionUI();
+  }
+
+  function openEventMediaManager(eventId) {
+    state.selectedEventId = eventId;
+    state.selectedMediaIds.clear();
+    state.section = 'media';
+    $$('.nav-item').forEach(button => button.classList.toggle('active', button.dataset.section === 'media'));
+    renderCurrentSection();
+  }
+
+  function mediaEditorForm(item) {
+    return `<input type="hidden" name="id" value="${escapeHtml(item.id)}"><div class="form-grid">
+      <label class="field full">Caption<input name="caption" maxlength="240" value="${escapeHtml(item.caption || '')}"></label>
+      <label class="field full">Alt text<input name="alt_text" maxlength="240" value="${escapeHtml(item.alt_text || '')}"></label>
+      <label class="field">Display order<input name="sort_order" type="number" step="1" value="${escapeHtml(item.sort_order ?? 0)}"></label>
+      <label class="field">Visibility<select name="is_published"><option value="false" ${!item.is_published ? 'selected' : ''}>Hidden</option><option value="true" ${item.is_published ? 'selected' : ''}>Published</option></select></label>
+    </div>`;
+  }
+
+  function openEventMediaEditor(mediaId) {
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === mediaId);
+    if (!item) return;
+    openDialog('Edit media asset', 'MEDIA LIBRARY / ASSET DETAILS', mediaEditorForm(item), saveEventMedia);
+  }
+
+  async function saveEventMedia(form) {
+    const fd = new FormData(form);
+    const id = String(fd.get('id') || '');
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === id);
+    const isPublished = fd.get('is_published') === 'true';
+    if (item?.is_cover && !isPublished) {
+      const { error: coverError } = await state.sb.from('mj_event_media').update({ is_cover: false, updated_at: new Date().toISOString() }).eq('id', id);
+      if (coverError) throw coverError;
+    }
+    const { error } = await state.sb.from('mj_event_media').update({
+      caption: String(fd.get('caption') || '').trim() || null,
+      alt_text: String(fd.get('alt_text') || '').trim(),
+      sort_order: Number(fd.get('sort_order') || 0),
+      is_published: isPublished,
+      updated_at: new Date().toISOString()
+    }).eq('id', id);
+    if (error) throw error;
+    closeDialog(); toast('Media details updated.'); await renderEventMediaManager(state.selectedEventId);
+  }
+
+  async function prepareEventUpload(file) {
+    const extension = (file.name.split('.').pop() || '').toLowerCase();
+    const isHeic = ['image/heic','image/heif'].includes((file.type || '').toLowerCase()) || ['heic','heif'].includes(extension);
+    if (isHeic) {
+      if (typeof window.heic2any !== 'function') throw new Error('HEIC converter did not load. Refresh the dashboard and try again.');
+      const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+      const jpegBlob = Array.isArray(converted) ? converted[0] : converted;
+      const name = file.name.replace(/\.(heic|heif)$/i, '') + '.jpg';
+      return new File([jpegBlob], name, { type: 'image/jpeg', lastModified: file.lastModified });
+    }
+    return file;
+  }
+
+  async function stableEventMediaPath(eventId, originalFile, convertedFile) {
+    const identity = [
+      eventId, originalFile.name, originalFile.size,
+      originalFile.lastModified, originalFile.type || ''
+    ].join('|');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+    const fingerprint = [...new Uint8Array(digest)]
+      .map(byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    const extension = (convertedFile.name.split('.').pop() || 'bin')
+      .toLowerCase().replace(/[^a-z0-9]/g, '');
+    return `${eventId}/${fingerprint}.${extension}`;
+  }
+
+  async function uploadEventMediaTus(file, storagePath, onProgress, onChunkComplete, onConfirmed) {
+    if (!window.tus?.Upload) {
+      throw new Error('Resumable uploader did not load. Refresh the Admin and try again.');
+    }
+    const { data: sessionData, error: sessionError } = await state.sb.auth.getSession();
+    if (sessionError) throw sessionError;
+    const accessToken = sessionData.session?.access_token;
+    if (!accessToken) throw new Error('Admin session expired. Sign in again before uploading.');
+
+    const projectRef = new URL(CFG.SUPABASE_URL).hostname.split('.')[0];
+    const endpoint = `https://${projectRef}.storage.supabase.co/storage/v1/upload/resumable`;
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let upload;
+      const confirmTimer = setTimeout(() => {
+        try { upload?.abort(false).catch(() => {}); } catch (_) {}
+        const error = new Error('Storage did not confirm this file within 90 seconds. The file bytes may have been sent, but the server did not confirm the upload.');
+        error.name = 'MediaUploadTimeoutError';
+        finish(reject, error);
+      }, 90000);
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(confirmTimer);
+        callback(value);
+      };
+
+      upload = new window.tus.Upload(file, {
+        endpoint,
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          apikey: CFG.SUPABASE_ANON_KEY,
+          'x-upsert': 'true'
+        },
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        storeFingerprintForResuming: true,
+        chunkSize: 6 * 1024 * 1024,
+        metadata: {
+          bucketName: 'mj-event-media',
+          objectName: storagePath,
+          contentType: file.type,
+          cacheControl: '31536000'
+        },
+        onError(error) {
+          const status = error?.originalResponse?.getStatus?.();
+          const body = error?.originalResponse?.getBody?.();
+          const detail = [error?.message, status ? `HTTP ${status}` : '', body || ''].filter(Boolean).join(' · ');
+          finish(reject, new Error(detail || 'Resumable upload failed.'));
+        },
+        onProgress(bytesUploaded, bytesTotal) {
+          onProgress?.(bytesUploaded, bytesTotal);
+        },
+        onChunkComplete(chunkSize, bytesAccepted, bytesTotal) {
+          onChunkComplete?.(bytesAccepted, bytesTotal);
+        },
+        onSuccess() {
+          onConfirmed?.(file.size, file.size);
+          finish(resolve);
+        }
+      });
+
+      upload.findPreviousUploads()
+        .then(previousUploads => {
+          if (previousUploads.length) {
+            upload.resumeFromPreviousUpload(previousUploads[0]);
+          }
+          upload.start();
+        })
+        .catch(error => finish(reject, error));
+    });
+  }
+
+  async function uploadEventMediaFile(file, storagePath, onProgress, onChunkComplete, onConfirmed) {
+    // Supabase recommends standard uploads for files up to 6 MB and TUS for larger files.
+    if (file.size <= 6 * 1024 * 1024) {
+      const { error } = await state.sb.storage.from('mj-event-media').upload(storagePath, file, {
+        cacheControl: '31536000',
+        contentType: file.type,
+        upsert: true
+      });
+      if (error) throw error;
+      onConfirmed?.(file.size, file.size);
+      return;
+    }
+
+    return uploadEventMediaTus(file, storagePath, onProgress, onChunkComplete, onConfirmed);
+  }
+
+  function withMediaUploadTimeout(promise, timeoutMs, message) {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const error = new Error(message);
+          error.name = 'MediaUploadTimeoutError';
+          reject(error);
+        }, timeoutMs);
+      })
+    ]).finally(() => clearTimeout(timer));
+  }
+
+  function updateMediaUploadProgress(index, total, fileName, percent, detail = '') {
+    const panel = $('#media-upload-progress');
+    if (!panel) return;
+    panel.classList.remove('hidden');
+    const title = $('#media-upload-progress-title');
+    const count = $('#media-upload-progress-count');
+    const bar = $('#media-upload-progress-bar');
+    const note = $('#media-upload-progress-note');
+    if (title) title.textContent = fileName;
+    if (count) count.textContent = `${index}/${total}`;
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+    if (note) note.textContent = detail;
+  }
+
+  async function uploadEventMedia(form) {
+    const eventId = form.dataset.eventId;
+    const input = form.querySelector('input[type="file"]');
+    const files = [...(input?.files || [])];
+    if (!files.length) throw new Error('Choose at least one photo or video.');
+    const allowed = new Set(['image/jpeg','image/png','image/webp','image/avif','image/gif','video/mp4','video/webm']);
+    const submit = form.querySelector('button[type="submit"]');
+    const event = state.cache.activeMediaEvent || {};
+    const publishOnUpload = ['published', 'completed'].includes(event.status);
+    let hasCover = (state.cache.eventMedia || []).some(item => item.is_cover);
+    let uploaded = 0;
+    let skipped = 0;
+    const failures = [];
+    setBusy(submit, true, 'Preparing uploads…');
+    updateMediaUploadProgress(0, files.length, 'Preparing selected files…', 0,
+      `${files.length} file(s) queued. Keep this tab open until the upload finishes.`);
+
+    try {
+      // Process uploads sequentially to avoid concurrent Storage requests stalling the batch.
+      for (let index = 0; index < files.length; index++) {
+        const originalFile = files[index];
+          try {
+          updateMediaUploadProgress(index, files.length, `Preparing: ${originalFile.name}`,
+            (index / files.length) * 100,
+            `File ${index + 1} of ${files.length} · ${(originalFile.size / 1024 / 1024).toFixed(1)} MB`);
+
+          if (originalFile.size > 50 * 1024 * 1024) {
+            throw new Error('File is larger than the 50 MB limit.');
+          }
+
+          const file = await prepareEventUpload(originalFile);
+          if (!allowed.has(file.type)) {
+            throw new Error('Unsupported format. Use JPG, PNG, WebP, GIF, MP4 or WebM.');
+          }
+          if (file.size > 50 * 1024 * 1024) {
+            throw new Error('Converted file is larger than the 50 MB limit.');
+          }
+
+          const storagePath = await stableEventMediaPath(eventId, originalFile, file);
+          const altText = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+          const alreadyAdded = (state.cache.eventMedia || []).some(item =>
+            item.storage_path === storagePath
+          );
+          if (alreadyAdded) {
+            skipped++;
+            updateMediaUploadProgress(index + 1, files.length, `Already added: ${originalFile.name}`,
+              ((index + 1) / files.length) * 100, 'Skipped — this file is already in this event gallery.');
+            continue;
+          }
+
+          const mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+          updateMediaUploadProgress(index, files.length, `Uploading: ${originalFile.name}`,
+            (index / files.length) * 100, 'Starting upload to Storage…');
+
+          const showSentProgress = (bytesSent, bytesTotal) => {
+            const sentPercent = bytesTotal ? (bytesSent / bytesTotal) * 100 : 0;
+            const overallPercent = ((index + sentPercent / 100) / files.length) * 100;
+            updateMediaUploadProgress(index + 1, files.length, `Sending: ${originalFile.name}`,
+              overallPercent,
+              sentPercent >= 100
+                ? `100% sent · waiting for Storage confirmation · ${(bytesTotal / 1024 / 1024).toFixed(1)} MB`
+                : `${sentPercent.toFixed(0)}% sent · ${(bytesSent / 1024 / 1024).toFixed(1)} / ${(bytesTotal / 1024 / 1024).toFixed(1)} MB`);
+            if (submit) submit.textContent = `Uploading ${index + 1}/${files.length}…`;
+          };
+          const showAcceptedProgress = (bytesAccepted, bytesTotal) => {
+            const acceptedPercent = bytesTotal ? (bytesAccepted / bytesTotal) * 100 : 0;
+            const overallPercent = ((index + acceptedPercent / 100) / files.length) * 100;
+            updateMediaUploadProgress(index + 1, files.length, `Storage confirmed: ${originalFile.name}`,
+              overallPercent,
+              `${acceptedPercent.toFixed(0)}% confirmed by Storage · saving gallery record next`);
+          };
+
+          await uploadEventMediaFile(file, storagePath, showSentProgress, showAcceptedProgress, () => {
+            updateMediaUploadProgress(index + 1, files.length, `Storage confirmed: ${originalFile.name}`,
+              ((index + 1) / files.length) * 100,
+              'Storage confirmed the file. Saving it to the event gallery…');
+          });
+
+          const isCover = publishOnUpload && !hasCover && mediaType === 'image';
+          updateMediaUploadProgress(index + 1, files.length, `Saving to gallery: ${originalFile.name}`,
+            ((index + 1) / files.length) * 100,
+            'File is safely in Storage. Waiting for the event gallery record…');
+
+          let insertError = null;
+          try {
+            const insertResult = await withMediaUploadTimeout(
+              state.sb.from('mj_event_media').insert({
+                event_id: eventId, media_type: mediaType, storage_path: storagePath,
+                alt_text: altText,
+                is_published: publishOnUpload, is_cover: isCover,
+                sort_order: (state.cache.eventMedia?.length || 0) + uploaded,
+                created_by: state.user.id
+              }),
+              30000,
+              'Storage accepted the file, but the event gallery database did not respond within 30 seconds. Refresh the gallery before retrying; the file may already have been registered.'
+            );
+            insertError = insertResult.error;
+          } catch (error) {
+            // Keep the storage object on a timeout because the insert may still complete server-side.
+            if (error?.name !== 'MediaUploadTimeoutError') {
+              await state.sb.storage.from('mj-event-media').remove([storagePath]);
+            }
+            throw error;
+          }
+          if (insertError) {
+            await state.sb.storage.from('mj-event-media').remove([storagePath]);
+            throw insertError;
+          }
+
+          uploaded++;
+          if (isCover) hasCover = true;
+          state.cache.eventMedia = state.cache.eventMedia || [];
+          state.cache.eventMedia.push({
+            event_id: eventId, media_type: mediaType, storage_path: storagePath,
+            alt_text: altText, is_published: publishOnUpload, is_cover: isCover
+          });
+          updateMediaUploadProgress(index + 1, files.length, `Uploaded: ${originalFile.name}`,
+            ((index + 1) / files.length) * 100, 'Saved to the event gallery.');
+        } catch (error) {
+          const message = error?.message || 'Upload failed.';
+          failures.push(`${originalFile.name}: ${message}`);
+          updateMediaUploadProgress(index + 1, files.length, `Failed: ${originalFile.name}`,
+            ((index + 1) / files.length) * 100, message);
+          }
+      }
+    } finally {
+      setBusy(submit, false);
+    }
+
+    form.reset();
+    if (uploaded || skipped) {
+      toast(`${uploaded} uploaded · ${skipped} already in gallery${publishOnUpload ? ' · published' : ''}.`);
+    }
+    if (failures.length) {
+      toast(`${failures.length} file(s) failed: ${failures.slice(0, 2).join(' · ')}`, 'error');
+    }
+    if (!uploaded && !skipped && !failures.length) throw new Error('No files were uploaded.');
+
+    updateMediaUploadProgress(files.length, files.length, 'Upload batch finished', 100,
+      `Finished: ${uploaded} uploaded, ${skipped} already present, ${failures.length} failed out of ${files.length}.`);
+    await renderEventMediaManager(eventId);
+  }
+  function updateMediaSelectionUI() {
+    const selectedCount = state.selectedMediaIds.size;
+    const count = $('#media-selected-count');
+    if (count) count.textContent = `${selectedCount} selected`;
+    const canPublish = ['published', 'completed'].includes(state.cache.activeMediaEvent?.status);
+    const publishButton = $('[data-publish-selected-event-media]');
+    const hideButton = $('[data-hide-selected-event-media]');
+    const deleteButton = $('[data-delete-selected-event-media]');
+    if (publishButton) publishButton.disabled = selectedCount === 0 || !canPublish;
+    if (hideButton) hideButton.disabled = selectedCount === 0;
+    if (deleteButton) deleteButton.disabled = selectedCount === 0;
+    const selectAllButton = $('[data-select-all-event-media]');
+    if (selectAllButton) {
+      const total = (state.cache.eventMedia || []).length;
+      selectAllButton.textContent = total > 0 && selectedCount === total ? 'Deselect all' : 'Select all';
+    }
+  }
+
+  function handleMediaSelectionChange(event) {
+    const input = event.target;
+    if (!input.matches?.('[data-select-event-media]')) return;
+    const mediaId = input.dataset.selectEventMedia;
+    if (input.checked) state.selectedMediaIds.add(mediaId);
+    else state.selectedMediaIds.delete(mediaId);
+    input.closest('.media-asset-card')?.classList.toggle('is-selected', input.checked);
+    updateMediaSelectionUI();
+  }
+
+  function toggleAllEventMediaSelection() {
+    const items = state.cache.eventMedia || [];
+    const allSelected = items.length > 0 && state.selectedMediaIds.size === items.length;
+    state.selectedMediaIds = allSelected ? new Set() : new Set(items.map(item => item.id));
+    $$('[data-select-event-media]').forEach(input => {
+      input.checked = state.selectedMediaIds.has(input.dataset.selectEventMedia);
+      input.closest('.media-asset-card')?.classList.toggle('is-selected', input.checked);
+    });
+    updateMediaSelectionUI();
+  }
+
+  function clearEventMediaSelection() {
+    state.selectedMediaIds.clear();
+    $('[data-select-event-media]').forEach(input => {
+      input.checked = false;
+      input.closest('.media-asset-card')?.classList.remove('is-selected');
+    });
+    updateMediaSelectionUI();
+  }
+
+  async function deleteSelectedEventMedia(button) {
+    const event = state.cache.activeMediaEvent || {};
+    const mediaIds = [...state.selectedMediaIds];
+    if (!mediaIds.length) return;
+    const items = (state.cache.eventMedia || []).filter(item => mediaIds.includes(item.id));
+    if (!window.confirm(`Permanently delete ${items.length} selected media item(s) from this event? Their files will also be removed. This cannot be undone.`)) return;
+    setBusy(button, true, 'Deleting…');
+    try {
+      const storagePaths = items.map(item => item.storage_path).filter(Boolean);
+      if (storagePaths.length) {
+        const { error: storageError } = await state.sb.storage.from('mj-event-media').remove(storagePaths);
+        if (storageError) throw storageError;
+      }
+      const { error } = await state.sb.from('mj_event_media').delete().eq('event_id', event.id).in('id', mediaIds);
+      if (error) throw error;
+      state.selectedMediaIds.clear();
+      toast(`${items.length} selected media item(s) deleted.`);
+      await renderEventMediaManager(event.id);
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  async function updateSelectedEventMedia(publish) {
+    const event = state.cache.activeMediaEvent || {};
+    const mediaIds = [...state.selectedMediaIds];
+    if (!mediaIds.length) throw new Error('Select at least one media item first.');
+    if (publish && !['published', 'completed'].includes(event.status)) {
+      throw new Error('Publish or complete this event before publishing its gallery.');
+    }
+    const action = publish ? 'publish' : 'hide';
+    if (!window.confirm(`${publish ? 'Publish' : 'Hide'} the ${mediaIds.length} selected media item(s) on the website?`)) return;
+    const button = publish ? $('[data-publish-selected-event-media]') : $('[data-hide-selected-event-media]');
+    setBusy(button, true, publish ? 'Publishing…' : 'Hiding…');
+    try {
+      const payload = { is_published: publish, updated_at: new Date().toISOString() };
+      if (!publish) payload.is_cover = false;
+      const { error } = await state.sb.from('mj_event_media')
+        .update(payload)
+        .eq('event_id', event.id)
+        .in('id', mediaIds);
+      if (error) throw error;
+      state.selectedMediaIds.clear();
+      toast(`${mediaIds.length} selected media item(s) ${publish ? 'published' : 'hidden'}.`);
+      await renderEventMediaManager(event.id);
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  async function publishAllHiddenEventMedia() {
+    const event = state.cache.activeMediaEvent || {};
+    if (!['published', 'completed'].includes(event.status)) {
+      throw new Error('Publish or complete this event first. Draft event galleries stay private.');
+    }
+    const hiddenCount = (state.cache.eventMedia || []).filter(item => !item.is_published).length;
+    if (!hiddenCount) return toast('There are no hidden media items to publish.');
+    if (!window.confirm(`Publish all ${hiddenCount} hidden media item(s) for this event?`)) return;
+    const { error } = await state.sb.from('mj_event_media')
+      .update({ is_published: true, updated_at: new Date().toISOString() })
+      .eq('event_id', event.id)
+      .eq('is_published', false);
+    if (error) throw error;
+    state.selectedMediaIds.clear();
+    toast('All hidden media is now published on the website.');
+    await renderEventMediaManager(event.id);
+  }
+
+  async function toggleEventMedia(mediaId) {
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === mediaId);
+    if (!item) return;
+    const next = !item.is_published;
+    if (!next && item.is_cover) {
+      const { error: coverError } = await state.sb.from('mj_event_media').update({ is_cover: false, updated_at: new Date().toISOString() }).eq('id', mediaId);
+      if (coverError) throw coverError;
+    }
+    const { error } = await state.sb.from('mj_event_media').update({ is_published: next, updated_at: new Date().toISOString() }).eq('id', mediaId);
+    if (error) throw error;
+    toast(next ? 'Media published on the website.' : 'Media hidden from the website.');
+    await renderEventMediaManager(state.selectedEventId);
+  }
+
+  async function setEventCover(mediaId) {
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === mediaId);
+    if (!item || item.media_type !== 'image' || !item.is_published) throw new Error('Publish an image before selecting it as the cover.');
+    const now = new Date().toISOString();
+    const { error: clearError } = await state.sb.from('mj_event_media').update({ is_cover: false, updated_at: now }).eq('event_id', item.event_id);
+    if (clearError) throw clearError;
+    const { error } = await state.sb.from('mj_event_media').update({ is_cover: true, updated_at: now }).eq('id', mediaId);
+    if (error) throw error;
+    toast('Event cover image updated.');
+    await renderEventMediaManager(state.selectedEventId);
+  }
+
+  async function deleteEventMedia(mediaId) {
+    const item = (state.cache.eventMedia || []).find(entry => entry.id === mediaId);
+    if (!item) return;
+    if (!window.confirm('Delete this media item from the event gallery? This cannot be undone.')) return;
+    if (item.storage_path) {
+      const { error: storageError } = await state.sb.storage.from('mj-event-media').remove([item.storage_path]);
+      if (storageError) throw storageError;
+    }
+    const { error } = await state.sb.from('mj_event_media').delete().eq('id', mediaId);
+    if (error) throw error;
+    toast('Media item deleted.');
+    await renderEventMediaManager(state.selectedEventId);
+  }
+
+  async function handleMediaFormSubmit(event) {
+    if (event.target.id === 'event-details-form') {
+      event.preventDefault();
+      const form = event.target;
+      const fd = new FormData(form);
+      const id = form.dataset.eventId;
+      const title = String(fd.get('title') || '').trim();
+      const slug = String(fd.get('slug') || '').trim();
+      if (!title || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return toast('Enter an event title and a valid URL slug.', 'error');
+      const startsAt = fd.get('starts_at');
+      if (!startsAt) return toast('Event date is required.', 'error');
+      const button = form.querySelector('button[type="submit"]');
+      setBusy(button, true, 'Saving…');
+      try {
+        const payload = {
+          title, slug,
+          artist_name: String(fd.get('artist_name') || '').trim() || null,
+          event_type: String(fd.get('event_type') || '').trim() || null,
+          venue_name: String(fd.get('venue_name') || '').trim() || null,
+          city: String(fd.get('city') || '').trim() || null,
+          starts_at: new Date(startsAt).toISOString(),
+          doors_open_at: fd.get('doors_open_at') ? new Date(fd.get('doors_open_at')).toISOString() : null,
+          date_label: String(fd.get('date_label') || '').trim() || null,
+          status: String(fd.get('status') || 'draft'),
+          description: String(fd.get('description') || '').trim() || null,
+          timezone: 'Africa/Cairo',
+          updated_at: new Date().toISOString()
+        };
+        const { error } = await state.sb.from('mj_events').update(payload).eq('id', id);
+        if (error) throw error;
+        toast('Event details saved.');
+        await renderEventMediaManager(id);
+      } catch (error) {
+        toast(error.message || 'Could not save event details.', 'error');
+      } finally {
+        setBusy(button, false);
+      }
+      return;
+    }
+    if (event.target.id === 'media-upload-form') {
+      event.preventDefault();
+      try { await uploadEventMedia(event.target); }
+      catch (error) { console.error(error); toast(error.message || 'Upload failed.', 'error'); }
+    }
   }
 
   async function renderTicketCategories() {
@@ -545,17 +1218,46 @@ if (unverifiedTotp) {
 
   async function renderBookings() {
     $('#page-content').innerHTML = '<div class="loading-panel"><span class="spinner"></span>Loading bookings…</div>';
-    const [{ data: bookings, error }, { data: events, error: eventsError }] = await Promise.all([
+    const [{ data: bookings, error }, { data: events, error: eventsError }, { count: expiredCount, error: expiredCountError }] = await Promise.all([
       state.sb.from('mj_bookings').select('*').order('created_at', { ascending: false }).limit(500),
-      state.sb.from('mj_events').select('id,title,slug')
+      state.sb.from('mj_events').select('id,title,slug'),
+      state.sb.from('mj_bookings').select('id', { count: 'exact', head: true }).eq('status', 'expired')
     ]);
     if (error) return showPageError(error, 'Could not load bookings.');
     if (eventsError) return showPageError(eventsError, 'Could not load event names.');
+    if (expiredCountError) return showPageError(expiredCountError, 'Could not count expired bookings.');
     const eventMap = Object.fromEntries((events || []).map(e => [e.id, e.title]));
     state.cache.bookings = bookings || [];
     state.cache.events = events || [];
-    const rows = state.cache.bookings.map(b => `<tr><td><strong class="code-cell">${escapeHtml(b.booking_code)}</strong></td><td><strong>${escapeHtml(b.customer_name)}</strong><div class="muted small">${escapeHtml(b.customer_phone)}</div></td><td>${escapeHtml(eventMap[b.event_id] || '—')}</td><td>${money(b.total_amount)}</td><td>${statusPill(b.status)}</td><td>${dateTime(b.expires_at)}</td><td>${dateTime(b.created_at)}</td><td><button class="btn btn-ghost btn-small" data-booking-detail="${b.id}">Details</button></td></tr>`).join('');
-    $('#page-content').innerHTML = `${pageIntro('Bookings', 'Customer reservations and their payment windows. Booking records are read-only here; payment review controls ticket issuance.')}${tablePanel(searchToolbar('Search code, customer or phone…'), ['Booking','Customer','Event','Total','Status','Expires','Created',''], rows, 'No bookings have been created yet.')}`;
+    const rows = state.cache.bookings.map(b => `<tr data-booking-status="${escapeHtml(b.status)}"><td><strong class="code-cell">${escapeHtml(b.booking_code)}</strong></td><td><strong>${escapeHtml(b.customer_name)}</strong><div class="muted small">${escapeHtml(b.customer_phone)}</div></td><td>${escapeHtml(eventMap[b.event_id] || '—')}</td><td>${money(b.total_amount)}</td><td>${statusPill(b.status)}</td><td>${dateTime(b.expires_at)}</td><td>${dateTime(b.created_at)}</td><td><div class="row-actions"><button class="btn btn-ghost btn-small" data-booking-detail="${b.id}">Details</button>${b.status === 'expired' ? `<button class="btn btn-danger btn-small" data-delete-expired-booking="${b.id}">Delete</button>` : ''}</div></td></tr>`).join('');
+    const deleteAction = `<button class="btn btn-danger" data-delete-expired-bookings ${expiredCount ? '' : 'disabled'}>Delete expired (${expiredCount || 0})</button>`;
+    const statusFilter = `<select class="filter-select" data-booking-status-filter aria-label="Filter bookings by status"><option value="all">All statuses</option><option value="pending_payment">Pending payment</option><option value="payment_submitted">Payment submitted</option><option value="confirmed">Confirmed</option><option value="rejected">Rejected</option><option value="expired">Expired</option><option value="cancelled">Cancelled</option></select>`;
+    $('#page-content').innerHTML = `${pageIntro('Bookings', 'Review reservations and clean up expired records. Bookings linked to payments or issued tickets are protected.', deleteAction)}${tablePanel(searchToolbar('Search code, customer or phone…', statusFilter), ['Booking','Customer','Event','Total','Status','Expires','Created','Actions'], rows, 'No bookings have been created yet.')}`;
+  }
+
+  async function deleteExpiredBookings(bookingIds = null, button = null) {
+    const selectedIds = Array.isArray(bookingIds) && bookingIds.length ? bookingIds : null;
+    const selectedBooking = selectedIds?.length === 1
+      ? (state.cache.bookings || []).find(item => item.id === selectedIds[0])
+      : null;
+    const prompt = selectedBooking
+      ? `Permanently delete expired booking ${selectedBooking.booking_code}? This cannot be undone. Any booking linked to a payment or issued ticket will be kept.`
+      : 'Permanently delete all eligible expired bookings? This cannot be undone. Any booking linked to a payment or issued ticket will be kept.';
+    if (!window.confirm(prompt)) return;
+    setBusy(button, true, 'Deleting…');
+    try {
+      const { data, error } = await state.sb.rpc('mj_admin_delete_expired_bookings', {
+        p_booking_ids: selectedIds
+      });
+      if (error) throw error;
+      const deleted = Number(data || 0);
+      toast(deleted
+        ? `${deleted} expired booking${deleted === 1 ? '' : 's'} deleted.`
+        : 'No eligible expired bookings were deleted. Records linked to payments or issued tickets are kept.');
+      await renderBookings();
+    } finally {
+      setBusy(button, false);
+    }
   }
 
   async function showBookingDetail(id) {
@@ -1060,6 +1762,7 @@ if (unverifiedTotp) {
     const renderers = {
       overview: renderOverview,
       events: renderEvents,
+      media: renderMediaLibrary,
       'categories-mj': renderTicketCategories,
       bookings: renderBookings,
       payments: renderPayments,
@@ -1081,7 +1784,20 @@ if (unverifiedTotp) {
     const value = input.value.toLowerCase().trim();
     const table = input.closest('.table-panel')?.querySelector('tbody');
     if (!table) return;
-    $$('tr', table).forEach(row => row.classList.toggle('hidden', value && !row.textContent.toLowerCase().includes(value)));
+    $('tr', table).forEach(row => row.classList.toggle('hidden', value && !row.textContent.toLowerCase().includes(value)));
+  }
+
+  function applyBookingsFilters() {
+    const panel = $('[data-booking-status-filter]')?.closest('.table-panel');
+    const table = panel?.querySelector('tbody');
+    if (!table) return;
+    const search = $('[data-table-search]', panel)?.value.toLowerCase().trim() || '';
+    const status = $('[data-booking-status-filter]', panel)?.value || 'all';
+    $('tr', table).forEach(row => {
+      const matchesSearch = !search || row.textContent.toLowerCase().includes(search);
+      const matchesStatus = status === 'all' || row.dataset.bookingStatus === status;
+      row.classList.toggle('hidden', !(matchesSearch && matchesStatus));
+    });
   }
 
   function openEventEditor(id = '') {
@@ -1121,10 +1837,23 @@ if (unverifiedTotp) {
       if (target.hasAttribute('data-close-dialog')) return closeDialog();
       if (target.hasAttribute('data-new-event')) return openEventEditor();
       if (target.dataset.editEvent) return openEventEditor(target.dataset.editEvent);
+      if (target.dataset.manageEventMedia) return openEventMediaManager(target.dataset.manageEventMedia);
+      if (target.hasAttribute('data-back-media')) { state.selectedEventId = null; state.selectedMediaIds.clear(); return renderMediaLibrary(); }
+      if (target.hasAttribute('data-select-all-event-media')) return toggleAllEventMediaSelection();
+      if (target.hasAttribute('data-delete-selected-event-media')) return await deleteSelectedEventMedia(target);
+      if (target.hasAttribute('data-publish-selected-event-media')) return await updateSelectedEventMedia(true);
+      if (target.hasAttribute('data-hide-selected-event-media')) return await updateSelectedEventMedia(false);
+      if (target.dataset.editEventMedia) return openEventMediaEditor(target.dataset.editEventMedia);
+      if (target.dataset.toggleEventMedia) return toggleEventMedia(target.dataset.toggleEventMedia);
+      if (target.dataset.setEventCover) return setEventCover(target.dataset.setEventCover);
+      if (target.dataset.deleteEventMedia) return deleteEventMedia(target.dataset.deleteEventMedia);
+      if (target.hasAttribute('data-publish-all-event-media')) return await publishAllHiddenEventMedia();
       if (target.dataset.eventCategories) { await renderTicketCategories(); return; }
       if (target.hasAttribute('data-new-category')) return openCategoryEditor();
       if (target.dataset.editCategory) return openCategoryEditor(target.dataset.editCategory);
       if (target.dataset.bookingDetail) return showBookingDetail(target.dataset.bookingDetail);
+      if (target.dataset.deleteExpiredBooking) return await deleteExpiredBookings([target.dataset.deleteExpiredBooking], target);
+      if (target.hasAttribute('data-delete-expired-bookings')) return await deleteExpiredBookings(null, target);
       if (target.dataset.issueTestTickets) return issueTestTickets(target.dataset.issueTestTickets);
       if (target.dataset.proof) return viewProof(target.dataset.proof);
       if (target.dataset.ticketQr) return showTicketQr(target.dataset.ticketQr);
@@ -1187,9 +1916,19 @@ if (unverifiedTotp) {
     $('#signout-btn').addEventListener('click', () => signOut().catch(error => toast(error.message, 'error')));
     $('#refresh-btn').addEventListener('click', () => renderCurrentSection().catch(error => showPageError(error, 'Refresh failed.')));
     document.addEventListener('click', handleClick);
-    document.addEventListener('input', event => { if (event.target.matches('[data-table-search]')) applyTableSearch(event.target); });
+    document.addEventListener('input', event => {
+      if (event.target.matches('[data-table-search]')) {
+        if (event.target.closest('.table-panel')?.querySelector('[data-booking-status-filter]')) applyBookingsFilters();
+        else applyTableSearch(event.target);
+      }
+    });
+    document.addEventListener('change', event => {
+      handleMediaSelectionChange(event);
+      if (event.target.matches('[data-booking-status-filter]')) applyBookingsFilters();
+    });
     $('#editor-form').addEventListener('submit', handleEditorSubmit);
     document.addEventListener('submit', handleCheckinSubmit);
+    document.addEventListener('submit', handleMediaFormSubmit);
     try { await restoreSession(); } catch (error) { console.warn(error); authError(error.message || 'Could not restore admin session. Sign in again.'); }
   }
 
