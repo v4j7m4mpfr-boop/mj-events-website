@@ -2750,3 +2750,36 @@
     margin: 0;
   }
 }
+
+
+/* WHAT WE DO — COMPACT DESKTOP SERVICE CARDS */
+@media (min-width: 901px) {
+  .services-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 68px;
+  }
+  .services-grid .service-card,
+  .services-grid .service-card:nth-child(n) {
+    grid-column: span 1;
+    min-width: 0;
+  }
+  .services-grid .service-image,
+  .services-grid .service-card:nth-child(n) .service-image {
+    height: clamp(150px, 14vw, 205px);
+  }
+  .services-grid .service-card-content {
+    padding: 19px 20px 21px;
+  }
+  .services-grid .service-card-top {
+    padding-bottom: 12px;
+  }
+  .services-grid .service-card h3 {
+    margin: 20px 0 10px;
+    font-size: clamp(21px, 1.8vw, 27px);
+  }
+  .services-grid .service-card p {
+    font-size: 11px;
+    line-height: 1.7;
+  }
+}
