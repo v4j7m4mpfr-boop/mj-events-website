@@ -2660,3 +2660,31 @@
   }
   .services-foot a b{flex-basis:33px;width:33px;height:33px}
 }
+
+
+/* CTA — quiet dark glass, no arrow */
+.services-foot a{
+  gap:0;
+  min-width:310px;
+  padding:17px 25px;
+  border:1px solid rgba(255,255,255,.46);
+  border-radius:999px;
+  background:rgba(255,255,255,.19);
+  color:#171615;
+  backdrop-filter:blur(18px) saturate(125%);
+  -webkit-backdrop-filter:blur(18px) saturate(125%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.52),0 8px 24px rgba(25,22,18,.07);
+  transition:background .3s ease,border-color .3s ease,box-shadow .3s ease,transform .3s ease,color .3s ease;
+}
+.services-foot a::before{display:none}
+.services-foot a b{display:none}
+.services-foot a:hover{
+  transform:translateY(-2px);
+  background:rgba(20,20,20,.88);
+  color:#fff;
+  border-color:rgba(20,20,20,.88);
+  box-shadow:0 12px 28px rgba(20,20,20,.14),inset 0 1px 0 rgba(255,255,255,.12);
+}
+@media(max-width:640px){
+  .services-foot a{min-width:0;padding:15px 19px}
+}
