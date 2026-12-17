@@ -38,6 +38,17 @@
   gap: 25px;
 }
 
+/* Keep the desktop navigation mathematically centered in the viewport. */
+@media (min-width: 901px) {
+  .main-nav {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: clamp(14px, 1.7vw, 25px);
+    white-space: nowrap;
+  }
+}
+
 .main-nav a {
   position: relative;
   font-size: 10px;
