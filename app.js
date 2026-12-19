@@ -575,7 +575,8 @@
     }
 
     const coverMedia = (eventMedia || []).find(item => item.is_cover && item.media_type === "image");
-    const poster = getEventMediaUrl(coverMedia) || getEventPosterUrl(event.poster_path);
+    const firstGalleryImage = (eventMedia || []).find(item => item.media_type === "image");
+    const poster = getEventMediaUrl(coverMedia) || getEventMediaUrl(firstGalleryImage) || getEventPosterUrl(event.poster_path);
     const galleryMarkup = (eventMedia || []).map((item, index) => {
       const url = getEventMediaUrl(item);
       if (!url) return "";
@@ -602,7 +603,7 @@
     document.title = event.title + " — MJ Events";
     root.innerHTML = `
       <section class="event-hero">
-        <div class="event-hero-bg" style="background-image:${background}"></div>
+        ${poster ? `<img class="event-hero-bg" src="${escapeHtml(poster)}" alt="${escapeHtml(event.title)} event cover">` : `<div class="event-hero-bg" style="background-image:${background}"></div>`}
         <div class="event-hero-overlay"></div>
         <div class="event-hero-content">
           <a class="back-link" href="/#work">← BACK TO OUR EVENTS</a>
