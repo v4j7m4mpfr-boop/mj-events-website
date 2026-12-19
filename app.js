@@ -158,7 +158,7 @@
     const location = [event.venue_name, event.city].filter(Boolean).join(" · ");
     const artist = event.artist_name ? `<p class="upcoming-artist">${escapeHtml(event.artist_name)}</p>` : "";
     const visual = poster
-      ? `<img src="${escapeHtml(poster)}" alt="${escapeHtml(event.title)} event poster" loading="lazy">`
+      ? `<img src="${escapeHtml(poster)}" alt="${escapeHtml(cover?.alt_text || event.title + " event cover")}" loading="lazy">`
       : `<div class="upcoming-poster-placeholder"><span>MJ EVENTS</span><strong>${escapeHtml(event.title)}</strong><small>THE NEXT BIG MOMENT</small></div>`;
 
     return `
