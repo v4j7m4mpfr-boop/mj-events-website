@@ -152,13 +152,13 @@
     return publicDb.storage.from("mj-event-media").getPublicUrl(item.storage_path).data?.publicUrl || "";
   }
 
-  function renderUpcomingCard(event, index) {
+  function renderUpcomingCard(event, index, cover = null) {
     const href = "/event.html?slug=" + encodeURIComponent(event.slug);
-    const poster = getEventPosterUrl(event.poster_path);
+    const poster = getEventMediaUrl(cover) || getEventPosterUrl(event.poster_path);
     const location = [event.venue_name, event.city].filter(Boolean).join(" · ");
     const artist = event.artist_name ? `<p class="upcoming-artist">${escapeHtml(event.artist_name)}</p>` : "";
     const visual = poster
-      ? `<img src="${escapeHtml(poster)}" alt="${escapeHtml(event.title)} event poster" loading="lazy">`
+      ? `<img src="${escapeHtml(poster)}" alt="${escapeHtml(cover?.alt_text || event.title + " event cover")}" loading="lazy">`
       : `<div class="upcoming-poster-placeholder"><span>MJ EVENTS</span><strong>${escapeHtml(event.title)}</strong><small>THE NEXT BIG MOMENT</small></div>`;
 
     return `
@@ -246,6 +246,21 @@
 
     if (error) throw error;
     const events = Array.isArray(data) ? data : [];
+    const coverByEvent = new Map();
+    if (events.length) {
+      const { data: covers, error: coversError } = await publicDb
+        .from("mj_event_media")
+        .select("event_id,media_type,storage_path,external_url,alt_text,is_cover")
+        .in("event_id", events.map(event => event.id))
+        .eq("is_cover", true)
+        .eq("is_published", true)
+        .eq("media_type", "image");
+      if (coversError) {
+        console.warn("Upcoming event covers could not be loaded:", coversError);
+      } else {
+        (covers || []).forEach(cover => coverByEvent.set(cover.event_id, cover));
+      }
+    }
     grid.removeAttribute("aria-busy");
     if (!events.length) {
       grid.innerHTML = "";
@@ -255,7 +270,7 @@
       return;
     }
 
-    grid.innerHTML = events.map(renderUpcomingCard).join("");
+    grid.innerHTML = events.map((event, index) => renderUpcomingCard(event, index, coverByEvent.get(event.id))).join("");
     revealAsyncContent(grid);
     section.hidden = false;
     const navLink = document.getElementById("upcoming-nav-link");
@@ -560,7 +575,8 @@
     }
 
     const coverMedia = (eventMedia || []).find(item => item.is_cover && item.media_type === "image");
-    const poster = getEventMediaUrl(coverMedia) || getEventPosterUrl(event.poster_path);
+    const firstGalleryImage = (eventMedia || []).find(item => item.media_type === "image");
+    const poster = getEventMediaUrl(coverMedia) || getEventMediaUrl(firstGalleryImage) || getEventPosterUrl(event.poster_path);
     const galleryMarkup = (eventMedia || []).map((item, index) => {
       const url = getEventMediaUrl(item);
       if (!url) return "";
@@ -587,7 +603,7 @@
     document.title = event.title + " — MJ Events";
     root.innerHTML = `
       <section class="event-hero">
-        <div class="event-hero-bg" style="background-image:${background}"></div>
+        ${poster ? `<img class="event-hero-bg" src="${escapeHtml(poster)}" alt="${escapeHtml(event.title)} event cover">` : `<div class="event-hero-bg" style="background-image:${background}"></div>`}
         <div class="event-hero-overlay"></div>
         <div class="event-hero-content">
           <a class="back-link" href="/#work">← BACK TO OUR EVENTS</a>
