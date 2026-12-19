@@ -152,9 +152,9 @@
     return publicDb.storage.from("mj-event-media").getPublicUrl(item.storage_path).data?.publicUrl || "";
   }
 
-  function renderUpcomingCard(event, index) {
+  function renderUpcomingCard(event, index, cover = null) {
     const href = "/event.html?slug=" + encodeURIComponent(event.slug);
-    const poster = getEventPosterUrl(event.poster_path);
+    const poster = getEventMediaUrl(cover) || getEventPosterUrl(event.poster_path);
     const location = [event.venue_name, event.city].filter(Boolean).join(" · ");
     const artist = event.artist_name ? `<p class="upcoming-artist">${escapeHtml(event.artist_name)}</p>` : "";
     const visual = poster
@@ -246,6 +246,21 @@
 
     if (error) throw error;
     const events = Array.isArray(data) ? data : [];
+    const coverByEvent = new Map();
+    if (events.length) {
+      const { data: covers, error: coversError } = await publicDb
+        .from("mj_event_media")
+        .select("event_id,media_type,storage_path,external_url,alt_text,is_cover")
+        .in("event_id", events.map(event => event.id))
+        .eq("is_cover", true)
+        .eq("is_published", true)
+        .eq("media_type", "image");
+      if (coversError) {
+        console.warn("Upcoming event covers could not be loaded:", coversError);
+      } else {
+        (covers || []).forEach(cover => coverByEvent.set(cover.event_id, cover));
+      }
+    }
     grid.removeAttribute("aria-busy");
     if (!events.length) {
       grid.innerHTML = "";
@@ -255,7 +270,7 @@
       return;
     }
 
-    grid.innerHTML = events.map(renderUpcomingCard).join("");
+    grid.innerHTML = events.map((event, index) => renderUpcomingCard(event, index, coverByEvent.get(event.id))).join("");
     revealAsyncContent(grid);
     section.hidden = false;
     const navLink = document.getElementById("upcoming-nav-link");
